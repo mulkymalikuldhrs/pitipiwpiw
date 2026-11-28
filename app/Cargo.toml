@@ -1,0 +1,19 @@
+[package]
+name = "pitipiwpiw-app"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+description = "PITIPIWPIW — jendela desktop untuk si inti (REST saja)"
+
+[dependencies]
+dioxus = { version = "0.7.5", features = ["desktop"] }
+dioxus-desktop = "0.7"
+raw-window-handle = "0.5"
+windows = { version = "0.58", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+reqwest = { version = "0.12", features = ["json", "rustls-tls"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }
+anyhow = "1.0"
+tracing = "0.1"
+tracing-subscriber = "0.3"

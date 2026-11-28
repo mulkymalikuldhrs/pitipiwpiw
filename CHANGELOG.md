@@ -1,0 +1,44 @@
+# CHANGELOG
+
+Format: [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/); versi semantik.
+
+## [Unreleased]
+
+### Rebrand penuh ke identitas PITIPIWPIW (2026-11-28)
+- Identitas resmi proyek kini **PITIPIWPIW**, kosakata sumber kebenaran di `docs/persona.md`
+- Tabel pemetaan istilah diberlakukan di semua docs: **Pipipiw Core** (mesin agent), **Pintu Pipipiw** (gateway REST `:42617`), **Kandang** (control plane), **Pipa** (hub konektor), **Mode Tempel**, **Mode Tembus**, **Izin Dulu**, **Aturan Main**, **Buku Harian**, **Cek Napas**
+- Root manifests ditulis ulang (README, AGENTS, CLAUDE, SOUL, CHANGELOG, TODO) — semua nama eksternal dihapus dari docs user-facing
+- Fitur jendela kini punya nama persona: Mode Tempel (overlay always-on-top), Mode Tembus (click-through), Izin Dulu (approval human-in-loop, tombol "Boleh"/"Jangan")
+- Kode di `runtime/` (checkout upstream, pin v0.9.0) tidak tersentuh; namanya tidak lagi disebut di docs user-facing (sebut "Pipipiw Core")
+
+### Phase D (target)
+- Skeleton: gateway.rs, overlay.rs, theme.rs (app); self_rag.rs, fusion.rs, routing_strategy.rs, mcp_server.rs (runtime)
+- Gates G1-G8 eksekusi penuh
+
+## [0.1.0] - 2026-11-27
+
+### Added — Foundation (Phase A)
+- Workspace root `Cargo.toml` (members=["app"], exclude=["runtime"], release lto=thin + strip)
+- `rust-toolchain.toml` pin 1.96.0 (clippy + rustfmt) — auto-install 1.96.0-msvc terverifikasi
+- `.gitignore`, `.vscode/settings.json`
+- Pipipiw Core v0.9.0 sparse checkout di `runtime/` (127 MB; mode `--no-cone` exclude-heavy: demo/www/site/docs-book/research/spikes/perf)
+- `cargo check -p <crate inti>` (memory, providers, runtime) — **PASS** (10m 54s, 0 error; 3 warnings dead-code upstream di allow-list)
+- App skeleton: `app/Cargo.toml` (dioxus 0.7.5 desktop, reqwest, tokio), `app/src/main.rs`, `app/dioxus.toml` (420×320), `app/assets/icon.png` (placeholder)
+
+### Added — Dokumentasi (Phase B, 14 docs Bahasa Indonesia)
+- docs/: soul.md, prd.md, architecture.md, specs.md, design.md, criteria.md, agents.md, blueprint.md, graph.md, structure.md, _index.md
+- docs/adr/0001-ui-core-split.md
+- docs/runbooks/: deploy-windows.md, debug-memory.md
+
+### Added — Root Manifests (Phase C)
+- README.md, AGENTS.md (copy docs/agents.md), CLAUDE.md, SOUL.md (copy docs/soul.md), CHANGELOG.md (file ini), TODO.md (copy docs/todo.md)
+
+### Keputusan
+- Dioxus 0.7.5 dari crates.io (bukan fork; main = 0.8.0-alpha.4 terlalu baru)
+- Pin v0.9.0, clone upstream read-only (fork push = non-goal)
+- Nested independent workspaces (ADR 0001)
+- Sparse `--no-cone` exclude-heavy (cone include = whack-a-mole member list)
+- Root manifests pakai copy (Windows symlink butuh admin)
+
+### Catatan Lingkungan
+- Disk C: kritis (~1.5 GB). npm-cache dibersihkan (+538 MB); cargo registry cache di-trim (456→408 MB). dx-target sempat terhapus auto-cleaner user — bukan error, rebuild.

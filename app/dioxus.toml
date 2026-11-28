@@ -1,0 +1,12 @@
+[application]
+name = "PITIPIWPIW"
+default_platform = "desktop"
+
+[web.app]
+
+[desktop]
+# Window config — overlay window comes in Phase D3
+title = "PITIPIWPIW"
+width = 420
+height = 320
+resizable = true

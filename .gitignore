@@ -1,0 +1,34 @@
+# Build artifacts
+target/
+runtime/target/
+app/target/
+dx-target/
+
+# Cargo
+**/*.rs.bk
+
+# Dioxus
+.dx/
+app/dist/
+
+# IDE
+.vscode/*
+!.vscode/settings.json
+.idea/
+
+# OS
+Thumbs.db
+.DS_Store
+
+# Secrets
+.env
+.env.*
+*.pem
+*.key
+
+# Logs
+*.log
+
+# Node (dioxus web assets if any)
+node_modules/
+runtime/
