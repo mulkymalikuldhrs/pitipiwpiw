@@ -1,7 +1,7 @@
 # PITIPIWPIW — Indeks Dokumentasi
 
 Tanggal: 2026-11-28  
-Status: PITIPIWPIW v0.1.1 (docs + identitas ADR 0002)
+Status: PITIPIWPIW v0.1.2 (ADR 0003 + 0004)
 
 ---
 
@@ -17,14 +17,14 @@ Status: PITIPIWPIW v0.1.1 (docs + identitas ADR 0002)
 | Buat UI | [design.md](./design.md) |
 | Verifikasi selesai | [criteria.md](./criteria.md) (G1-G8) |
 | Navigasi file/struktur | [graph.md](./graph.md), [structure.md](./structure.md) |
-| Keputusan arsitektur | [ADR 0001](./adr/0001-pemisahan-jendela-inti.md), [ADR 0002](./adr/0002-pitipiwpiw-identity-integration.md) |
+| Keputusan arsitektur | [ADR 0001](./adr/0001-pemisahan-jendela-inti.md), [ADR 0002](./adr/0002-pitipiwpiw-identity-integration.md), [ADR 0003](./adr/0003-gundukan-denyut-wawasan.md), [ADR 0004](./adr/0004-ambil-implementasi-duct-dhaheros.md) |
 | Deploy | [runbooks/deploy-windows.md](./runbooks/deploy-windows.md) |
 | Debug memory | [runbooks/debug-memory.md](./runbooks/debug-memory.md) |
 | Konteks rencana asal | [blueprint.md](./blueprint.md) |
 
 ---
 
-## Daftar Lengkap (16)
+## Daftar Lengkap (18)
 
 1. [soul.md](./soul.md) — identitas proyek, preferensi engineering, batasan
 2. [persona.md](./persona.md) — identitas, tabel pemetaan nama, aturan humor, gaya tulis
@@ -39,9 +39,11 @@ Status: PITIPIWPIW v0.1.1 (docs + identitas ADR 0002)
 11. [structure.md](./structure.md) — manifest detail, toolchain, sparse checkout
 12. [adr/0001-pemisahan-jendela-inti.md](./adr/0001-pemisahan-jendela-inti.md) — pemisahan jendela dan inti (nested workspace)
 13. [adr/0002-pitipiwpiw-identity-integration.md](./adr/0002-pitipiwpiw-identity-integration.md) — identitas penuh + integrasi tiga lapis (Pintu Pipipiw, Kandang, Pipa)
-14. [_index.md](./_index.md) — file ini
-15. [runbooks/deploy-windows.md](./runbooks/deploy-windows.md) — SOP build & deploy
-16. [runbooks/debug-memory.md](./runbooks/debug-memory.md) — SOP diagnosis memory
+14. [adr/0003-gundukan-denyut-wawasan.md](./adr/0003-gundukan-denyut-wawasan.md) — pill notch, Denyut personalisasi, Wawasan /insight
+15. [adr/0004-ambil-implementasi-duct-dhaheros.md](./adr/0004-ambil-implementasi-duct-dhaheros.md) — apa yang diambil dari DUCT & DhaherOS, kontrak per fase E
+16. [_index.md](./_index.md) — file ini
+17. [runbooks/deploy-windows.md](./runbooks/deploy-windows.md) — SOP build & deploy
+18. [runbooks/debug-memory.md](./runbooks/debug-memory.md) — SOP diagnosis memory
 
 ---
 

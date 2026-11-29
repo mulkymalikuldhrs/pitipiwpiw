@@ -27,7 +27,7 @@ Status board hidup. Sinkron dengan docs/criteria.md (gates) dan blueprint.md (fa
 - [ ] D6 `runtime/.../{fusion,routing_strategy}.rs` → specs.md §6.5
 - [ ] D7 `runtime/.../mcp_server.rs` — tetap sebagai endpoint internal Pintu Pipipiw, bukan produk user-facing (ADR 0002 §5) → specs.md §6.6
 
-## Phase E — Antarmuka Proaktif & Personalisasi (ADR 0003)
+## Phase E — Antarmuka Proaktif & Personalisasi (ADR 0003, kontrak ADR 0004)
 - [ ] E1 Gundukan Mini: overlay refactor — topmost + skip_taskbar + no-activate (Win32 FFI `#[cfg(windows)]`) + posisi top-center; klik → restore jendela utama (ADR 0003 §2)
 - [ ] E2 Izin Dulu popup di gundukan: tombol `Boleh` / `Jangan` langsung dari pill (ADR 0002 §5 + ADR 0003 §4)
 - [ ] E3 Denyut v0: simpan sinyal klik/dismiss/stop-asking ke tabel preferensi lokal (on-device murni) (ADR 0003 §3)
