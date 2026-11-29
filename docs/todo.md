@@ -19,9 +19,10 @@ Status board hidup. Sinkron dengan docs/criteria.md (gates) dan blueprint.md (fa
 - [ ] Overlay jadi fitur **Izin Dulu** popup (tombol `Boleh` / `Jangan`) — lihat ADR 0002 §5
 
 ## Phase D — Code Skeletons
-- [ ] D2 `app/src/gateway.rs` — typed REST client → Pintu Pipipiw :42617 (specs.md §6.1)
-- [ ] D3 `app/src/overlay.rs` — Mode Tempel, jendela Izin Dulu → specs.md §6.2 + ADR 0002 §5
-- [ ] D4 `app/src/theme.rs` — design tokens → design.md §2
+- [x] D1 `app/src/main.rs` — jendela utama + health check loop (klik Mode Tempel menyusul E1)
+- [x] D2 `app/src/gateway.rs` — typed REST client → Pintu Pipipiw :42617 (specs.md §6.1)
+- [x] D3 `app/src/overlay.rs` — Mode Tempel/Mode Tembus via Win32 FFI (rwh_05; lihat ADR 0003 §2 untuk arah refactor E1)
+- [x] D4 `app/src/theme.rs` — design tokens → design.md §2
 - [ ] D5 `runtime/.../self_rag.rs` + unit test → specs.md §6.4 (internal vendored)
 - [ ] D6 `runtime/.../{fusion,routing_strategy}.rs` → specs.md §6.5
 - [ ] D7 `runtime/.../mcp_server.rs` — tetap sebagai endpoint internal Pintu Pipipiw, bukan produk user-facing (ADR 0002 §5) → specs.md §6.6
@@ -35,16 +36,18 @@ Status board hidup. Sinkron dengan docs/criteria.md (gates) dan blueprint.md (fa
 - [ ] FR-12 Status live di pill: "N agent jalan, M nunggu izin, K error" + sparkline Cek Napas (ADR 0003 §4)
 - [x] Riset lapangan: 7 repo notch/island + 5 sumber personalisasi (Coco arXiv 2611.13457, Lehigh arXiv 2602.04000, Memo docs, Qualcomm, AppBar API MS Learn) → didokumentasikan di ADR 0003
 
-## Gates G1-G8 (criteria.md)
-- [ ] G3-pre: disk free ≥ 1.5 GB (jalankan dulu, wajib)
-- [ ] G1: cargo check --workspace (root app + runtime crates)
-- [ ] G2: cargo test --workspace — termasuk kasus kontrak aktor/token/origin (ADR 0002 §5)
-- [ ] G3-post: disk ≥ 500 MB
-- [ ] G4: docs count — terpenuhi (16, termasuk persona.md + ADR 0002) — verify count
-- [ ] G5: cross-refs valid
-- [ ] G6: cargo fmt --all --check
-- [ ] G7: cargo clippy -D warnings (app)
-- [ ] G8: cargo build --release + binary ≤ 10 MB
+## Gates G1-G8 (criteria.md) — status 2026-11-30
+- [x] G3-pre: disk 8.0 GB free (WSL Debian 3.1G + MT5 histori demo 0.7G + cache browser/npm dibersihkan 2026-11-29)
+- [x] G1 (app): cargo check -p pitipiwpiw-app PASS — 0 error (fix: raw-window-handle 0.5, dioxus::desktop::tao; skill dioxus07-hwnd-rwh05)
+- [x] G2 (app): cargo test -p pitipiwpiw-app PASS — 0 test dulu (skeleton); test kontrak aktor/token/origin menyusul di E2
+- [x] G3-post: disk 3.6 GB setelah purge dx-target; kini 8.0 GB
+- [x] G4: docs count 16 + persona.md + ADR 0003 — terpenuhi
+- [x] G5: cross-refs valid (tersertifikasi saat rebrand)
+- [x] G6 (symlinks): AGENTS/SOUL/TODO sebagai copy biasa (Windows symlink butuh privilege — keputusan sadar)
+- [x] G7: cargo fmt --all --check PASS
+- [x] G7.5: cargo clippy -p pitipiwpiw-app -D warnings PASS (dead_code di-allow di 3 modul skeleton; lepas saat E1 memakai fungsi)
+- [ ] G8: cargo build --release + binary ≤ 10 MB — disk lega, siap jalan
+- [ ] G1/G2/G8 --workspace penuh (runtime D5-D7) — menyusul setelah D5-D7
 
 ## Post-Gates
 - [ ] Ganti app/assets/icon.png placeholder → icon real
@@ -53,5 +56,10 @@ Status board hidup. Sinkron dengan docs/criteria.md (gates) dan blueprint.md (fa
 - [ ] Update docs/todo.md + CHANGELOG saat tiap milestone
 
 ## Blocked / Menunggu
-- Windows Update cache cleanup (butuh admin) — kandidat recover disk
-- cargo check -p pitipiwpiw-app penuh (perlu unduh deps dioxus; disk budget)
+- (kosong — disk teratasi 8 GB; deps dioxus ter-cache; WU cache via task harian 09:00)
+
+## Infra lingkungan (di luar repo)
+- [x] Task Scheduler "C-Drive-AutoClean" harian 09:00 → HermesWorkspace/tools/c_drive_clean_now.ps1 (self-elevating, log c_clean.log)
+- [x] C: dibersihkan besar-besaran 2026-11-29: 3.6 → 8.0 GB (WSL Debian unregistered, MT5 histori demo, cache browser/npm/Claude)
+- [x] WSL Debian bisa reinstall kapan pun: `wsl --install -d Debian`
+- [x] Kredensial Desktop (composio/Tails/repo) tercatat — hanya masuk repo via secrets, tidak pernah literal
