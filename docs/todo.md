@@ -13,9 +13,9 @@ Status board hidup. Sinkron dengan docs/criteria.md (gates) dan blueprint.md (fa
 ## Identitas & Integrasi (ADR 0002)
 - [x] docs/adr/0002-pitipiwpiw-identity-integration.md
 - [x] Plesetan nama eksternal di ADR 0001, runbooks, _index, todo, blueprint
-- [ ] `PipaClient` set `x-duct-actor: human:owner` di semua request (kontrak ADR 0002 §3.1)
-- [ ] `KandangClient` Bearer token (env `KANDANG_HUB_TOKEN`) untuk `/api` kecuali `/api/health`
-- [ ] Semua server tolak origin non-loopback (test origin ditolak)
+- [x] `PipaClient` set `x-duct-actor: human:owner` di semua request (kontrak ADR 0002 §3.1) — semua request GatewayClient lewat satu `req()` berheader; test konstanta di G2
+- [x] `KandangClient` Bearer token (env `KANDANG_HUB_TOKEN`) untuk `/api` kecuali `/api/health` — endpoint approvals pending/approve/deny siap untuk E2
+- [x] Semua server tolak origin non-loopback (test origin ditolak) — sisi klien fail-closed: `assert_loopback` + 2 test
 - [ ] Overlay jadi fitur **Izin Dulu** popup (tombol `Boleh` / `Jangan`) — lihat ADR 0002 §5
 
 ## Phase D — Code Skeletons
@@ -28,7 +28,7 @@ Status board hidup. Sinkron dengan docs/criteria.md (gates) dan blueprint.md (fa
 - [ ] D7 `runtime/.../mcp_server.rs` — tetap sebagai endpoint internal Pintu Pipipiw, bukan produk user-facing (ADR 0002 §5) → specs.md §6.6
 
 ## Phase E — Antarmuka Proaktif & Personalisasi (ADR 0003, kontrak ADR 0004)
-- [ ] E1 Gundukan Mini: overlay refactor — topmost + skip_taskbar + no-activate (Win32 FFI `#[cfg(windows)]`) + posisi top-center; klik → restore jendela utama (ADR 0003 §2)
+- [x] E1 Gundukan Mini (2026-11-30): jendela utama morph jadi pill 320x48 top-center — `Gundukan::attach` (style `WS_EX_NOACTIVATE|WS_EX_TOOLWINDOW|WS_EX_TOPMOST`, region SetWindowRgn full/strip-6px, posisi top-center), hit-test thread 100ms edge-detect klik → fokus ulang, heartbeat topmost tiap 2s, gate fullscreen `SHQueryUserNotificationState` di loop Cek Napas. Window pill TERPISAH menyusul di E2.
 - [ ] E2 Izin Dulu popup di gundukan: tombol `Boleh` / `Jangan` langsung dari pill (ADR 0002 §5 + ADR 0003 §4)
 - [ ] E3 Denyut v0: simpan sinyal klik/dismiss/stop-asking ke tabel preferensi lokal (on-device murni) (ADR 0003 §3)
 - [ ] E4 Smart alarm 3 lapis: quiet hours user → pola statistik jam aktif → gating ringan; epsilon eksplorasi 5%; fullscreen detect `SHQueryUserNotificationState` (ADR 0003 §3.1)

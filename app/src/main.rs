@@ -20,10 +20,40 @@ fn App() -> Element {
     let mut health = use_signal(|| "matahun terpejam…".to_string());
     let mut status_color = use_signal(|| t.muted);
 
+    // E1: jendela utama morph jadi Gundukan (pill top-center). Klik pill
+    // dari thread hit-test diterima di sini; E2: window pill terpisah.
+    let mut gundukan = use_signal(|| None::<std::sync::Arc<overlay::GundukanState>>);
+    use_hook(|| {
+        let window = dioxus::desktop::use_window();
+        let (tx, rx) = std::sync::mpsc::channel::<()>();
+        // Clicks dikonsumsi di thread polos: tao Window (Arc) Send — set_focus
+        // aman lintas thread. Window pill selalu visible; klik = fokus ulang.
+        let main_window = window.window.clone();
+        std::thread::spawn(move || {
+            while rx.recv().is_ok() {
+                // SetWindowRgn hidden strip tetap kena hit-test; gate visible
+                // di GundukanState mencegah klik hantu. Cukup fokuskan.
+                main_window.set_focus();
+            }
+        });
+        let state = overlay::Gundukan::attach(&window.window, tx);
+        gundukan.set(Some(state));
+    });
+
     // Cek Napas: ping Pintu Pipipiw tiap 5 detik; URL pindah ke config saat tab konfigurasi.
     use_coroutine(move |_: UnboundedReceiver<()>| async move {
         let client = GatewayClient::new("http://127.0.0.1:42617");
         loop {
+            // Gate fullscreen: pill diam saat user presentasi/game d3d.
+            if overlay::fullscreen_active() {
+                if let Some(g) = gundukan() {
+                    g.set_visible(false);
+                }
+            } else if let Some(g) = gundukan()
+                && !g.is_visible()
+            {
+                g.set_visible(true);
+            }
             match client.health().await {
                 Ok(h) => {
                     health.set(format!("{:?} v{}", h.status, h.version));
