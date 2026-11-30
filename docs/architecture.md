@@ -38,8 +38,8 @@ graph TB
         APP -->|dioxus::launch| UI[UI Layer<br/>Components + State]
         UI -->|typed REST<br/>Cek Napas tiap 5 detik| GW_CLIENT[Client Pintu Pipipiw<br/>gateway.rs]
         UI -->|local| THEME[Theme Engine<br/>theme.rs]
-        UI -->|local| OVERLAY[Mode Tempel / Mode Tembus<br/>overlay.rs]
-        UI -->|Izin Dulu| APPROVAL[Approval Overlay<br/>tombol Boleh / Jangan]
+        UI -->|local| OVERLAY[Gundukan pill<br/>overlay.rs]
+        UI -->|Izin Dulu| APPROVAL[Approval Popup Gundukan<br/>tombol Boleh / Jangan]
     end
 
     subgraph "Pipipiw Core Process (si inti, separate)"
@@ -54,11 +54,10 @@ graph TB
 
     subgraph "Layanan Sekitar"
         KANDANG[Kandang :7420<br/>control plane: misi, jadwal, policy, audit]
-        PIPA[Pipa :3000<br/>hub konektor: relay A2A/MCP + antrian approval]
+        PIPA[Pipa :3000<br/>hub konektor: relay A2A/MCP]
     end
 
-    APP -.->|Izin Dulu: minta approval| PIPA
-    PIPA -->|approval decision| KANDANG
+    APP -->|Izin Dulu: pending via GET /api/status<br/>keputusan POST /api/approvals/{id}/approve|deny<br/>(KandangClient, Bearer)| KANDANG
     KANDANG -->|Aturan Main: policy first-match-wins| GATEWAY
     RT -->|Buku Harian: append-only 0600| KANDANG
 
@@ -308,23 +307,27 @@ sequenceDiagram
     App->>User: Render ranked results
 ```
 
-### 5.4 Izin Dulu (Approval via Pipa)
+### 5.4 Izin Dulu (Approval via Kandang)
 
 ```mermaid
 sequenceDiagram
-    participant App as PITIPIWPIW
-    participant PIPA as Pipa :3000
+    participant App as PITIPIWPIW (Gundukan)
+    participant KCLIENT as KandangClient (Bearer)
     participant KANDANG as Kandang :7420
     participant User as Manusia
 
-    App->>PIPA: Request approval (aksi berkonsekuensi)
-    PIPA->>KANDANG: Masuk antrian approval + catat Buku Harian
-    KANDANG-->>User: Notifikasi overlay (tombol Boleh / Jangan)
-    User->>KANDANG: Keputusan
-    KANDANG->>PIPA: Approval decision
-    PIPA-->>App: Lanjut / tolak
+    App->>KCLIENT: Cek Napas / polling pending (GET /api/status, tiap 5 detik)
+    KCLIENT->>KANDANG: GET /api/status (Bearer)
+    KANDANG-->>App: status + pending_approvals
+    App-->>User: Approval Popup Gundukan (tombol Boleh / Jangan)
+    User->>App: Keputusan
+    App->>KCLIENT: POST /api/approvals/{id}/approve | deny (Bearer)
+    KCLIENT->>KANDANG: Kirim keputusan
+    KANDANG-->>KCLIENT: 200 (atau 409: sudah diputuskan / tempo habis)
     KANDANG->>KANDANG: Buku Harian append (audit, 0600)
 ```
+
+Catatan: Pipa :3000 hanya relay A2A/MCP — bukan sumber approval UI.
 
 Tanpa aturan yang cocok di **Aturan Main** (policy first-match-wins), aksi ditolak default.
 

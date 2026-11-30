@@ -17,7 +17,7 @@ Status: PITIPIWPIW v0.1.2 (ADR 0003 + 0004)
 | Buat UI | [design.md](./design.md) |
 | Verifikasi selesai | [criteria.md](./criteria.md) (G1-G8) |
 | Navigasi file/struktur | [graph.md](./graph.md), [structure.md](./structure.md) |
-| Keputusan arsitektur | [ADR 0001](./adr/0001-pemisahan-jendela-inti.md), [ADR 0002](./adr/0002-pitipiwpiw-identity-integration.md), [ADR 0003](./adr/0003-gundukan-denyut-wawasan.md), [ADR 0004](./adr/0004-ambil-implementasi-duct-dhaheros.md) |
+| Keputusan arsitektur | [ADR 0001](./adr/0001-pemisahan-jendela-inti.md), [ADR 0002](./adr/0002-pitipiwpiw-identity-integration.md), [ADR 0003](./adr/0003-antarmuka-proaktif-dan-personalisasi.md), [ADR 0004](./adr/0004-ambil-implementasi-duct-dhaheros.md) |
 | Deploy | [runbooks/deploy-windows.md](./runbooks/deploy-windows.md) |
 | Debug memory | [runbooks/debug-memory.md](./runbooks/debug-memory.md) |
 | Konteks rencana asal | [blueprint.md](./blueprint.md) |
@@ -39,7 +39,7 @@ Status: PITIPIWPIW v0.1.2 (ADR 0003 + 0004)
 11. [structure.md](./structure.md) — manifest detail, toolchain, sparse checkout
 12. [adr/0001-pemisahan-jendela-inti.md](./adr/0001-pemisahan-jendela-inti.md) — pemisahan jendela dan inti (nested workspace)
 13. [adr/0002-pitipiwpiw-identity-integration.md](./adr/0002-pitipiwpiw-identity-integration.md) — identitas penuh + integrasi tiga lapis (Pintu Pipipiw, Kandang, Pipa)
-14. [adr/0003-gundukan-denyut-wawasan.md](./adr/0003-gundukan-denyut-wawasan.md) — pill notch, Denyut personalisasi, Wawasan /insight
+14. [adr/0003-antarmuka-proaktif-dan-personalisasi.md](./adr/0003-antarmuka-proaktif-dan-personalisasi.md) — pill notch, Denyut personalisasi, Wawasan /insight
 15. [adr/0004-ambil-implementasi-duct-dhaheros.md](./adr/0004-ambil-implementasi-duct-dhaheros.md) — apa yang diambil dari DUCT & DhaherOS, kontrak per fase E
 16. [_index.md](./_index.md) — file ini
 17. [runbooks/deploy-windows.md](./runbooks/deploy-windows.md) — SOP build & deploy
@@ -52,10 +52,10 @@ Status: PITIPIWPIW v0.1.2 (ADR 0003 + 0004)
 | Phase | Isi | Status |
 |-------|-----|--------|
 | A | Foundation: workspace, toolchain, sparse runtime, app skeleton, cargo check core | SELESAI (cargo check 3 crates PASS 10m54s) |
-| B | Dokumen `docs/` | SELESAI (16 termasuk persona.md + ADR 0002) |
+| B | Dokumen `docs/` | SELESAI (19 file .md: 13 root docs + 4 ADR + 2 runbook) |
 | C | Root manifests (README, AGENTS, CLAUDE, SOUL, CHANGELOG, TODO) | SELESAI |
-| D | Skeletons: gateway, overlay (Izin Dulu), theme, self_rag, fusion, routing_strategy, mcp_server (endpoint internal) | TERTUNDA |
-| G1-G8 | Gates | TERTUNDA (G3 disk pre-check wajib) |
+| D | Skeletons: gateway, overlay (Gundukan), theme, self_rag, fusion, routing_strategy, mcp_server (endpoint internal) | SEBAGIAN (D1-D4 selesai; D5-D7 runtime tertunda) |
+| G1-G8 | Gates | SEBAGIAN (G1/G2/G7/G7.5 app LULUS; G8 + varian --workspace tertunda) |
 
 Catatan verifikasi: cargo check penuh 3 crates terverifikasi; `cargo check --workspace` penuh (G1) dan gates lain BELUM dijalankan — lihat criteria.md sebelum mengklaim.
 

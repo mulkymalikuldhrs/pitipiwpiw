@@ -129,6 +129,59 @@ No line-number decoration; copy button muncul saat hover
 
 Log startup wajib suara PITIPIWPIW: `"pitipiwpiw bangun. butuh minuman dan hub."`
 
+### 5.7 ApprovalPopup (Izin Dulu, fase E2)
+
+Popup approval muncul **di bawah pill Gundukan**: pill tetap 320×48 top-center, popup 320×~120 persis di bawahnya (top-center, y = 48px). Kontrak visual specs.md §6.2a.
+
+**Prop**:
+
+```rust
+pub struct Approval {
+    pub id: String,
+    pub target: String,
+    pub action: String,
+    pub hash: String,        // 8 char pertama params_hash — bukan "izinkan semuanya"
+    pub expires_at: String,  // ISO 8601, ditampilkan ringkas
+}
+```
+
+**Layout** (popup 320×~120, bg `--surface`, border 1px `--border`, radius 8px):
+
+```
+┌────────────────────────────────────┐
+│  IZIN DULU                    12px │  ← label --muted, uppercase
+│  {target}                     14px │  ← fg, font-weight 600, ellipsis 1 baris
+│  aksi: {action}               12px │  ← fg
+│  hash: {hash} · tempo: {expires}  │  ← mono 12px --muted
+│                                    │
+│  [ Boleh ]         [ Jangan ]      │  ← Boleh: primary; Jangan: secondary
+└────────────────────────────────────┘
+```
+
+- Tombol **Boleh** = gaya primary (bg `--accent`, fg `--bg`); tombol **Jangan** = secondary (border `--border`). Bukan OK/Cancel (design.md §5.2).
+- Baris status/loading/error menggantikan isi saat state berubah, tinggi popup boleh melar 8-16px (bukan reflow penuh).
+
+**State**:
+
+| State | Tampilan |
+|-------|----------|
+| `idle` (pending) | layout penuh di atas |
+| `loading` | tombol disabled (opacity 0.4), teks status 12px --muted: *"mengirim keputusan…"* |
+| `success` | popup menutup sendiri; pill kembali ke state sebelumnya |
+| `error` | teks 12px `--error` + border flash `--error` 200ms sekali (design.md §6); tombol kembali aktif bila masih relevan |
+
+**Pesan 409 (persona, bukan error mentah)** — mapping dari `DecisionError` (specs.md §6.2a):
+
+| DecisionError | Pesan popup |
+|---------------|-------------|
+| `SudahDiputuskan` | *"izin ini sudah diputuskan"* |
+| `TempoHabis` | *"tempohnya habis"* |
+| `Lain(detail)` | *"izin ini tidak bisa diputuskan: {detail}"* |
+
+Pesan error state pakai `--error`, ditampilkan di dalam popup (bukan dialog terpisah), tetap menyertakan detail. Setelah 409, popup menutup otomatis 2 detik kemudian; daftar approval di-refresh dari polling.
+
+Humor maksimal satu per pesan error, dan hanya untuk error generik — 409 tetap lugas.
+
 ---
 
 ## 6. Motion (Feedback Saja)

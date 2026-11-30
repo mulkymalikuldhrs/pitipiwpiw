@@ -23,11 +23,13 @@ fn App() -> Element {
     // E1: jendela utama morph jadi Gundukan (pill top-center). Klik pill
     // dari thread hit-test diterima di sini; E2: window pill terpisah.
     let mut gundukan = use_signal(|| None::<std::sync::Arc<overlay::GundukanState>>);
-    use_hook(|| {
-        let window = dioxus::desktop::use_window();
+    let window = dioxus::desktop::use_window();
+    use_hook(move || {
         let (tx, rx) = std::sync::mpsc::channel::<()>();
         // Clicks dikonsumsi di thread polos: tao Window (Arc) Send — set_focus
-        // aman lintas thread. Window pill selalu visible; klik = fokus ulang.
+        // aman lintas thread. Window pill selalu visible; klik = fokus ulang
+        // (E2: restore penuh via set_minimized(false) + set_focus, lihat
+        // specs.md §6.2a — set_focus saja tidak un-minimize).
         let main_window = window.window.clone();
         std::thread::spawn(move || {
             while rx.recv().is_ok() {

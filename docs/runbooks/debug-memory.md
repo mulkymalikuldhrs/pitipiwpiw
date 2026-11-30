@@ -68,8 +68,8 @@ Jika preamble kosong:
 ### 3.4 Unit test targeted
 
 ```powershell
-cd C:\Users\Hi\PITIPIWPIW\runtime
-$env:CARGO_TARGET_DIR = "C:\Users\Hi\PITIPIWPIW\app\dx-target"
+cd C:\Users\Hi\Pitipiwpiw\runtime
+$env:CARGO_TARGET_DIR = "C:\Users\Hi\Pitipiwpiw\app\dx-target"
 cargo test -p zeroclaw-memory self_rag
 cargo test -p zeroclaw-memory
 ```

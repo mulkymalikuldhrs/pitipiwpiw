@@ -168,6 +168,8 @@ rust-analyzer menggunakan root workspace (app saja) — modul internal vendored 
 | `docs/runbooks/` | SOP operasional (satu-satunya tempat nama internal vendored boleh muncul, dengan catatan) | B13-B14 |
 | `app/src/components/` | Komponen Dioxus | setelah D4 theme ready |
 
+Manifest `docs/` saat ini (2026-11-30): **13 file .md di root docs/ + 4 ADR + 2 runbook = 19 file .md total** (`find docs -name "*.md" | wc -l`).
+
 ---
 
 *Update file ini saat struktur berubah material; ADR untuk keputusan, graph.md untuk peta.*

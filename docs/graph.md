@@ -23,9 +23,9 @@ C:\Users\Hi\Pitipiwpiw\
 │   ├── assets\
 │   │   └── icon.png               # 1×1 placeholder (ganti sebelum release)
 │   ├── src\
-│   │   ├── main.rs                # Entry: launch(App), health signal stub
-│   │   ├── gateway.rs             # [D2] Typed REST client → Pintu Pipipiw → specs.md §6.1
-│   │   ├── overlay.rs             # [D3] Mode Tempel + Mode Tembus → specs.md §6.2
+│   │   ├── main.rs                # Entry: wiring Gundukan (morph pill 320×48) + coroutine Cek Napas + (persiapan) polling Kandang
+│   │   ├── gateway.rs             # GatewayClient (header aktor x-duct-actor) + KandangClient (Bearer, approvals, assert_loopback) + 3 test kontrak → specs.md §6.1
+│   │   ├── overlay.rs             # Gundukan E1: morph jendela utama jadi pill, hit-test, heartbeat, fullscreen gate → specs.md §6.2
 │   │   ├── theme.rs               # [D4] Design tokens → design.md §2
 │   │   └── components\            # (kosong — Phase lanjut)
 │   └── dx-target\                 # CARGO_TARGET_DIR (di-gitignore; auto-cleaner bisa hapus)
@@ -116,9 +116,9 @@ graph TD
 
 | App Module | Layanan/Modul internal (peran) | Endpoint/Mechanism | Phase |
 |-----------|---------------|--------------------|----|
-| `gateway.rs` | Pintu Pipipiw (:42617) | REST `/api/v1/*` | D2 |
-| `main.rs` health (**Cek Napas**) | Pintu Pipipiw | GET `/health` | A6 stub → D2 real |
-| `overlay.rs` (Mode Tempel/Tembus) | (app referensi tray internal) | window flags | D3 |
+| `gateway.rs` | Pintu Pipipiw (:42617) + Kandang (:7420) | REST `/api/v1/*`; approvals `/api/status`, `/api/approvals/{id}/approve|deny` (Bearer) | D2 |
+| `main.rs` **Cek Napas** | Pintu Pipipiw | GET `/health`, tiap 5 detik; wiring Gundukan; (persiapan) polling Kandang | A6 stub → D2 real |
+| `overlay.rs` (Gundukan E1) | (app internal, Windows API) | morph pill 320×48, hit-test klik, heartbeat topmost, fullscreen gate; stub non-Windows | D3 → E1 |
 | `theme.rs` | — | local tokens | D4 |
 | MemoryTab (future) | modul memori | POST `/memory/search`, GET `/memory/stats` | FR-4 |
 | ToolsTab (future) | modul plugins | GET `/tools`, POST `/tools/{n}/invoke` | FR-5 |
@@ -127,7 +127,7 @@ graph TD
 | `self_rag.rs` | modul memori | (library internal) | D5 |
 | `fusion.rs`, `routing_strategy.rs` | modul providers | (library internal) | D6 |
 | `mcp_server.rs` | Pintu Pipipiw | MCP protocol | D7 |
-| Izin Dulu overlay | Pipa (:3000) + Kandang (:7420) | `/approvals`, policy **Aturan Main**, **Buku Harian** | FR approval |
+| Izin Dulu (Gundukan) | Kandang (:7420) | `GET /api/status` + `POST /api/approvals/{id}/approve|deny` (KandangClient Bearer); policy **Aturan Main**, **Buku Harian** | FR approval |
 
 ---
 

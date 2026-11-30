@@ -99,6 +99,6 @@ Memperpanjang: ADR 0002 (integrasi tiga layanan), ADR 0003 (Gundukan/Denyut/Wawa
 ## Referensi
 
 - [ADR 0002](./0002-pitipiwpiw-identity-integration.md) — tiga layanan, header aktor, Bearer, loopback
-- [ADR 0003](./0003-gundukan-denyut-wawasan.md) — pill, personalisasi, insight
+- [ADR 0003](./0003-antarmuka-proaktif-dan-personalisasi.md) — pill, personalisasi, insight
 - DUCT README + `docs/AGENT-PROTOCOL.md` + `src/policy.js` (pin `main` 2026-11-26)
 - DhaherOS README + `docs/API.md` + `crates/policy/src/lib.rs` (pin `main` 2026-11-26)

@@ -4,6 +4,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/); versi seman
 
 ## [Unreleased]
 
+### Kontrak ADR 0002 di klien (ebc4b5a)
+- `GatewayClient` mengirim header aktor `x-duct-actor` pada semua request ke Pintu Pipipiw (:42617)
+- `KandangClient`: autentikasi Bearer + endpoint approvals (`GET /api/status`, `POST /api/approvals/{id}/approve|deny`) + `assert_loopback` (tolak host non-loopback)
+- 3 test kontrak klien lulus
+
+### E1 Gundukan Mini (ebc4b5a)
+- Jendela utama morph jadi pill 320×48 (Gundukan): hit-test klik, heartbeat always-on-top, gate fullscreen, stub non-Windows
+- Catatan: pill masih berupa morf jendela utama; pill terpisah via `DesktopService::new_window` menyusul di E2
+
+### ADR 0004 (ecdeb02)
+- Kontrak implementasi per fase E: mekanisme yang diambil dari DUCT & DhaherOS (header aktor, polling status, state machine pill, personalisasi Denyut, Wawasan)
+
 ### Rebrand penuh ke identitas PITIPIWPIW (2026-11-28)
 - Identitas resmi proyek kini **PITIPIWPIW**, kosakata sumber kebenaran di `docs/persona.md`
 - Tabel pemetaan istilah diberlakukan di semua docs: **Pipipiw Core** (mesin agent), **Pintu Pipipiw** (gateway REST `:42617`), **Kandang** (control plane), **Pipa** (hub konektor), **Mode Tempel**, **Mode Tembus**, **Izin Dulu**, **Aturan Main**, **Buku Harian**, **Cek Napas**
@@ -27,7 +39,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/); versi seman
 
 ### Added — Dokumentasi (Phase B, 14 docs Bahasa Indonesia)
 - docs/: soul.md, prd.md, architecture.md, specs.md, design.md, criteria.md, agents.md, blueprint.md, graph.md, structure.md, _index.md
-- docs/adr/0001-ui-core-split.md
+- docs/adr/0001-pemisahan-jendela-inti.md
 - docs/runbooks/: deploy-windows.md, debug-memory.md
 
 ### Added — Root Manifests (Phase C)

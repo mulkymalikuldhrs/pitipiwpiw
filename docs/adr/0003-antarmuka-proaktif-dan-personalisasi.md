@@ -24,6 +24,8 @@ Riset lapangan (2026-11-28) menunjukkan pola ini sudah matang di ekosistem Windo
 
 ## 2. Keputusan A — Gundukan (Notch Pill)
 
+> **Catatan implementasi E1 (2026-11-30)**: E1 terkomit memakai **jendela utama yang di-morph** jadi pill via `Gundukan::attach(&Window, Sender<()>)` (overlay.rs) — ini **penyimpangan sementara** dari keputusan di bawah (island = jendela overlay terpisah). Alasan: satu event loop Dioxus desktop; membuat window kedua saat E1 butuh jalur `DesktopService::new_window` yang belum dijamah. Kontraknya: E2 **wajib** memulihkan keputusan asli ADR ini — undo morf E1 di jendela utama (region → style → size/decorations → posisi) dan pindahkan pill ke **window terpisah** via `DesktopService::new_window(dom, cfg)` (dioxus-desktop 0.7.10, desktop_context.rs:141), tetap dalam satu event loop. Kontrak rinci: specs.md §6.2 (E1) dan §6.2a (E2). Keputusan asli di bawah tidak berubah.
+
 Tiga strategi kandidat, satu dipilih:
 
 | Strategi | Cara | + | − | Keputusan |

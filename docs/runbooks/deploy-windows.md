@@ -23,8 +23,8 @@ Audience: Operator / user dengan akses lokal mesin Windows
 ## 2. Build Release
 
 ```powershell
-cd C:\Users\Hi\PITIPIWPIW\app
-$env:CARGO_TARGET_DIR = "C:\Users\Hi\PITIPIWPIW\app\dx-target"
+cd C:\Users\Hi\Pitipiwpiw\app
+$env:CARGO_TARGET_DIR = "C:\Users\Hi\Pitipiwpiw\app\dx-target"
 cargo build --release
 ```
 
@@ -37,8 +37,8 @@ Output: `dx-target\release\pitipiwpiw-app.exe` (target ≤ 10 MB, strip=true, lt
 ## 3. Build Inti (Opsional, jika perlu binary sendiri)
 
 ```powershell
-cd C:\Users\Hi\PITIPIWPIW\runtime
-$env:CARGO_TARGET_DIR = "C:\Users\Hi\PITIPIWPIW\app\dx-target"
+cd C:\Users\Hi\Pitipiwpiw\runtime
+$env:CARGO_TARGET_DIR = "C:\Users\Hi\Pitipiwpiw\app\dx-target"
 cargo build --release -p zeroclaw-gateway
 ```
 
@@ -51,7 +51,7 @@ Catatan: `zeroclaw-gateway` adalah nama internal vendored — hanya boleh muncul
 ### 4.1 Siapkan folder deploy
 
 ```powershell
-$deploy = "C:\Users\Hi\PITIPIWPIW\dist"
+$deploy = "C:\Users\Hi\Pitipiwpiw\dist"
 New-Item -ItemType Directory -Force $deploy
 Copy-Item "app\dx-target\release\pitipiwpiw-app.exe" $deploy
 # binari inti jika dibutuhkan:

@@ -28,8 +28,15 @@ Status board hidup. Sinkron dengan docs/criteria.md (gates) dan blueprint.md (fa
 - [ ] D7 `runtime/.../mcp_server.rs` — tetap sebagai endpoint internal Pintu Pipipiw, bukan produk user-facing (ADR 0002 §5) → specs.md §6.6
 
 ## Phase E — Antarmuka Proaktif & Personalisasi (ADR 0003, kontrak ADR 0004)
-- [x] E1 Gundukan Mini (2026-11-30): jendela utama morph jadi pill 320x48 top-center — `Gundukan::attach` (style `WS_EX_NOACTIVATE|WS_EX_TOOLWINDOW|WS_EX_TOPMOST`, region SetWindowRgn full/strip-6px, posisi top-center), hit-test thread 100ms edge-detect klik → fokus ulang, heartbeat topmost tiap 2s, gate fullscreen `SHQueryUserNotificationState` di loop Cek Napas. Window pill TERPISAH menyusul di E2.
-- [ ] E2 Izin Dulu popup di gundukan: tombol `Boleh` / `Jangan` langsung dari pill (ADR 0002 §5 + ADR 0003 §4)
+- [x] E1 Gundukan Mini (2026-11-30): jendela utama morph jadi pill 320x48 top-center — `Gundukan::attach` (style `WS_EX_NOACTIVATE|WS_EX_TOOLWINDOW|WS_EX_TOPMOST`, region SetWindowRgn full/strip-6px, posisi top-center), hit-test thread 100ms edge-detect klik → fokus ulang, heartbeat topmost tiap 2s, gate fullscreen `SHQueryUserNotificationState` di loop Cek Napas. Window pill TERPISAH menyusul di E2. (verifikasi visual pending — prasyarat E2)
+- [ ] E2 Izin Dulu popup di gundukan: tombol `Boleh` / `Jangan` langsung dari pill (ADR 0002 §5 + ADR 0003 §4). Acceptance criteria (kontrak specs.md §6.2a):
+  - [ ] E2a Restore morf E1: undo jendela utama urut region (SetWindowRgn NULL) → style (hapus EX flags) → size/decorations kembali → posisi kembali
+  - [ ] E2b Window pill terpisah via `DesktopService::new_window` (satu event loop; tanpa `launch()` kedua / `EventLoop::any_thread`) — window pill dibuat TANPA `WS_EX_NOACTIVATE` saat popup approval terbuka, style dikembalikan saat popup tutup
+  - [ ] E2c Klik pill = restore penuh jendela utama (`set_minimized(false)` + `set_focus`; `set_focus` saja tidak un-minimize)
+  - [ ] E2d Pill hilang saat jendela utama visible (kontrak ADR 0003 baris 37)
+  - [ ] E2e Polling `GET /api/status` Kandang di loop coroutine TERPISAH dari Cek Napas, interval 5 detik (ADR 0004 §3.4)
+  - [ ] E2f Tombol `Boleh`/`Jangan` → `KandangClient::approve/deny`; 409 → `DecisionError` → pesan persona *"izin ini sudah diputuskan"* / *"tempohnya habis"* (bukan error mentah)
+  - [ ] E2g State machine pill `idle|working|waiting|done|error` — pemegang kebenaran = signal Dioxus di komponen pill (bukan GundukanState FFI)
 - [ ] E3 Denyut v0: simpan sinyal klik/dismiss/stop-asking ke tabel preferensi lokal (on-device murni) (ADR 0003 §3)
 - [ ] E4 Smart alarm 3 lapis: quiet hours user → pola statistik jam aktif → gating ringan; epsilon eksplorasi 5%; fullscreen detect `SHQueryUserNotificationState` (ADR 0003 §3.1)
 - [ ] E5 Wawasan (/insight): render pola yang dipelajari + tombol edit/reset (legible & correctable) (ADR 0003 §3.2)
@@ -39,7 +46,7 @@ Status board hidup. Sinkron dengan docs/criteria.md (gates) dan blueprint.md (fa
 ## Gates G1-G8 (criteria.md) — status 2026-11-30
 - [x] G3-pre: disk 8.0 GB free (WSL Debian 3.1G + MT5 histori demo 0.7G + cache browser/npm dibersihkan 2026-11-29)
 - [x] G1 (app): cargo check -p pitipiwpiw-app PASS — 0 error (fix: raw-window-handle 0.5, dioxus::desktop::tao; skill dioxus07-hwnd-rwh05)
-- [x] G2 (app): cargo test -p pitipiwpiw-app PASS — 0 test dulu (skeleton); test kontrak aktor/token/origin menyusul di E2
+- [x] G2 (app): cargo test -p pitipiwpiw-app PASS — 3 test kontrak (gateway.rs: loopback diterima, loopback non-loopback ditolak, konstanta header aktor); kasus 7 ADR 0004 menyusul di fase G2 berikutnya
 - [x] G3-post: disk 3.6 GB setelah purge dx-target; kini 8.0 GB
 - [x] G4: docs count 16 + persona.md + ADR 0003 — terpenuhi
 - [x] G5: cross-refs valid (tersertifikasi saat rebrand)
@@ -57,6 +64,7 @@ Status board hidup. Sinkron dengan docs/criteria.md (gates) dan blueprint.md (fa
 
 ## Blocked / Menunggu
 - (kosong — disk teratasi 8 GB; deps dioxus ter-cache; WU cache via task harian 09:00)
+- Keputusan pending (owner): scrub `ZEROCLAW_PROVIDER_API_KEY` di runbooks/deploy-windows.md (satu-satunya nama eksternal di docs user-facing) — menunggu keputusan scrub.
 
 ## Infra lingkungan (di luar repo)
 - [x] Task Scheduler "C-Drive-AutoClean" harian 09:00 → HermesWorkspace/tools/c_drive_clean_now.ps1 (self-elevating, log c_clean.log)

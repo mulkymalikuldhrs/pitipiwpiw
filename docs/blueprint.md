@@ -1,7 +1,7 @@
 # Blueprint Plan: PITIPIWPIW — Inti Vendored + Jendela UI (Full Documentation Suite)
 
 **Slug:** `pitipiwpiw-blueprint`
-**Target root:** `C:\Users\Hi\PITIPIWPIW\` (clean, dedicated folder)
+**Target root:** `C:\Users\Hi\Pitipiwpiw\` (clean, dedicated folder)
 **Source of truth for all docs:** this blueprint + `agents.md` (points to `docs/` index)
 **Mode:** plan-mode → approval → execute docs generation in-place.
 
@@ -28,7 +28,7 @@
 ## 2. Folder Structure (Self-Maintaining Agent-Friendly)
 
 ```
-C:\Users\Hi\PITIPIWPIW\
+C:\Users\Hi\Pitipiwpiw\
 ├── .github/workflows/          # CI: check, test, clippy, fmt
 ├── .vscode/settings.json       # rust-analyzer, format on save
 ├── docs/                       # SOURCE OF TRUTH — all markdown
@@ -154,6 +154,6 @@ ponytail*, caveman, antislop*, headroom, rtk-tdd, spec-driven-development, const
 
 ## 9. Deliverable
 
-Approval → execute Phase B+C docs → Phase D skeletons → Gates G1–G8. Output: `C:\Users\Hi\PITIPIWPIW\` siap Fase 1 (Self-RAG, Fusion, MCP server internal, Izin Dulu UX).
+Approval → execute Phase B+C docs → Phase D skeletons → Gates G1–G8. Output: `C:\Users\Hi\Pitipiwpiw\` siap Fase 1 (Self-RAG, Fusion, MCP server internal, Izin Dulu UX).
 
 **Plan file:** `local://pitipiwpiw-blueprint-plan.md` → copied to `docs/blueprint.md` (this file).

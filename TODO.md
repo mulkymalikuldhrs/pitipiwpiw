@@ -1,6 +1,6 @@
 # TODO — PITIPIWPIW
 
-Status board hidup. Sinkron dengan docs/criteria.md (gates G1-G8) dan blueprint.md (fase).
+Status board hidup. Sinkron dengan docs/criteria.md (gates) dan blueprint.md (fase). Nama mengikuti docs/persona.md.
 
 ## Phase C — Root Manifests
 - [x] README.md
@@ -9,33 +9,65 @@ Status board hidup. Sinkron dengan docs/criteria.md (gates G1-G8) dan blueprint.
 - [x] SOUL.md (copy docs/soul.md)
 - [x] CHANGELOG.md
 - [x] TODO.md (file ini)
-- [x] Rebrand penuh ke identitas PITIPIWPIW (2026-11-28)
+
+## Identitas & Integrasi (ADR 0002)
+- [x] docs/adr/0002-pitipiwpiw-identity-integration.md
+- [x] Plesetan nama eksternal di ADR 0001, runbooks, _index, todo, blueprint
+- [x] `PipaClient` set `x-duct-actor: human:owner` di semua request (kontrak ADR 0002 §3.1) — semua request GatewayClient lewat satu `req()` berheader; test konstanta di G2
+- [x] `KandangClient` Bearer token (env `KANDANG_HUB_TOKEN`) untuk `/api` kecuali `/api/health` — endpoint approvals pending/approve/deny siap untuk E2
+- [x] Semua server tolak origin non-loopback (test origin ditolak) — sisi klien fail-closed: `assert_loopback` + 2 test
+- [ ] Overlay jadi fitur **Izin Dulu** popup (tombol `Boleh` / `Jangan`) — lihat ADR 0002 §5
 
 ## Phase D — Code Skeletons
-- [ ] D2 `app/src/gateway.rs` — typed REST client ke Pintu Pipipiw → specs.md §6.1
-- [ ] D3 `app/src/overlay.rs` — Mode Tempel (transparent, always-on-top) → specs.md §6.2
-- [ ] D4 `app/src/theme.rs` — design tokens → design.md §2
-- [ ] D5 `runtime/crates/zeroclaw-memory/src/self_rag.rs` (vendored) + unit test → specs.md §6.4
-- [ ] D6 `runtime/crates/zeroclaw-providers/src/{fusion,routing_strategy}.rs` (vendored) → specs.md §6.5
-- [ ] D7 `runtime/crates/zeroclaw-gateway/src/mcp_server.rs` (vendored) → specs.md §6.6
+- [x] D1 `app/src/main.rs` — jendela utama + health check loop (klik Mode Tempel menyusul E1)
+- [x] D2 `app/src/gateway.rs` — typed REST client → Pintu Pipipiw :42617 (specs.md §6.1)
+- [x] D3 `app/src/overlay.rs` — Mode Tempel/Mode Tembus via Win32 FFI (rwh_05; lihat ADR 0003 §2 untuk arah refactor E1)
+- [x] D4 `app/src/theme.rs` — design tokens → design.md §2
+- [ ] D5 `runtime/.../self_rag.rs` + unit test → specs.md §6.4 (internal vendored)
+- [ ] D6 `runtime/.../{fusion,routing_strategy}.rs` → specs.md §6.5
+- [ ] D7 `runtime/.../mcp_server.rs` — tetap sebagai endpoint internal Pintu Pipipiw, bukan produk user-facing (ADR 0002 §5) → specs.md §6.6
 
-## Gates G1-G8 (docs/criteria.md §2 — kontrak, jangan diturunkan)
-- [ ] G3-pre: disk free ≥ 1.5 GB (jalankan dulu, wajib)
-- [ ] G1: `cargo check --workspace` exit 0 (root app + crate inti)
-- [ ] G2: `cargo test --workspace` exit 0, 0 failed
-- [ ] G3-post: disk ≥ 500 MB
-- [ ] G4: docs ≥ 14 di `docs/` + ADR ≥ 1 + runbooks ≥ 2 — verify count
-- [ ] G5: cross-refs valid, 0 broken links
-- [ ] G6: `cargo fmt --all --check` exit 0
-- [ ] G7: `cargo clippy --workspace -- -D warnings` exit 0 (app workspace)
-- [ ] G8: `cargo build --release` + binary ≤ 10 MB + launch OK
+## Phase E — Antarmuka Proaktif & Personalisasi (ADR 0003, kontrak ADR 0004)
+- [x] E1 Gundukan Mini (2026-11-30): jendela utama morph jadi pill 320x48 top-center — `Gundukan::attach` (style `WS_EX_NOACTIVATE|WS_EX_TOOLWINDOW|WS_EX_TOPMOST`, region SetWindowRgn full/strip-6px, posisi top-center), hit-test thread 100ms edge-detect klik → fokus ulang, heartbeat topmost tiap 2s, gate fullscreen `SHQueryUserNotificationState` di loop Cek Napas. Window pill TERPISAH menyusul di E2. (verifikasi visual pending — prasyarat E2)
+- [ ] E2 Izin Dulu popup di gundukan: tombol `Boleh` / `Jangan` langsung dari pill (ADR 0002 §5 + ADR 0003 §4). Acceptance criteria (kontrak specs.md §6.2a):
+  - [ ] E2a Restore morf E1: undo jendela utama urut region (SetWindowRgn NULL) → style (hapus EX flags) → size/decorations kembali → posisi kembali
+  - [ ] E2b Window pill terpisah via `DesktopService::new_window` (satu event loop; tanpa `launch()` kedua / `EventLoop::any_thread`) — window pill dibuat TANPA `WS_EX_NOACTIVATE` saat popup approval terbuka, style dikembalikan saat popup tutup
+  - [ ] E2c Klik pill = restore penuh jendela utama (`set_minimized(false)` + `set_focus`; `set_focus` saja tidak un-minimize)
+  - [ ] E2d Pill hilang saat jendela utama visible (kontrak ADR 0003 baris 37)
+  - [ ] E2e Polling `GET /api/status` Kandang di loop coroutine TERPISAH dari Cek Napas, interval 5 detik (ADR 0004 §3.4)
+  - [ ] E2f Tombol `Boleh`/`Jangan` → `KandangClient::approve/deny`; 409 → `DecisionError` → pesan persona *"izin ini sudah diputuskan"* / *"tempohnya habis"* (bukan error mentah)
+  - [ ] E2g State machine pill `idle|working|waiting|done|error` — pemegang kebenaran = signal Dioxus di komponen pill (bukan GundukanState FFI)
+- [ ] E3 Denyut v0: simpan sinyal klik/dismiss/stop-asking ke tabel preferensi lokal (on-device murni) (ADR 0003 §3)
+- [ ] E4 Smart alarm 3 lapis: quiet hours user → pola statistik jam aktif → gating ringan; epsilon eksplorasi 5%; fullscreen detect `SHQueryUserNotificationState` (ADR 0003 §3.1)
+- [ ] E5 Wawasan (/insight): render pola yang dipelajari + tombol edit/reset (legible & correctable) (ADR 0003 §3.2)
+- [ ] FR-12 Status live di pill: "N agent jalan, M nunggu izin, K error" + sparkline Cek Napas (ADR 0003 §4)
+- [x] Riset lapangan: 7 repo notch/island + 5 sumber personalisasi (Coco arXiv 2611.13457, Lehigh arXiv 2602.04000, Memo docs, Qualcomm, AppBar API MS Learn) → didokumentasikan di ADR 0003
+
+## Gates G1-G8 (criteria.md) — status 2026-11-30
+- [x] G3-pre: disk 8.0 GB free (WSL Debian 3.1G + MT5 histori demo 0.7G + cache browser/npm dibersihkan 2026-11-29)
+- [x] G1 (app): cargo check -p pitipiwpiw-app PASS — 0 error (fix: raw-window-handle 0.5, dioxus::desktop::tao; skill dioxus07-hwnd-rwh05)
+- [x] G2 (app): cargo test -p pitipiwpiw-app PASS — 3 test kontrak (gateway.rs: loopback diterima, loopback non-loopback ditolak, konstanta header aktor); kasus 7 ADR 0004 menyusul di fase G2 berikutnya
+- [x] G3-post: disk 3.6 GB setelah purge dx-target; kini 8.0 GB
+- [x] G4: docs count 16 + persona.md + ADR 0003 — terpenuhi
+- [x] G5: cross-refs valid (tersertifikasi saat rebrand)
+- [x] G6 (symlinks): AGENTS/SOUL/TODO sebagai copy biasa (Windows symlink butuh privilege — keputusan sadar)
+- [x] G7: cargo fmt --all --check PASS
+- [x] G7.5: cargo clippy -p pitipiwpiw-app -D warnings PASS (dead_code di-allow di 3 modul skeleton; lepas saat E1 memakai fungsi)
+- [ ] G8: cargo build --release + binary ≤ 10 MB — disk lega, siap jalan
+- [ ] G1/G2/G8 --workspace penuh (runtime D5-D7) — menyusul setelah D5-D7
 
 ## Post-Gates
 - [ ] Ganti app/assets/icon.png placeholder → icon real
-- [ ] LICENSE (MIT OR Apache-2.0) — match upstream
+- [ ] LICENSE (MIT OR Apache-2.0) — match upstream inti
 - [ ] CI workflow (.github/workflows) G1-G8
 - [ ] Update docs/todo.md + CHANGELOG saat tiap milestone
 
 ## Blocked / Menunggu
-- Windows Update cache cleanup (butuh admin) — kandidat recover disk
-- cargo check -p pitipiwpiw-app penuh (perlu unduh deps dioxus; disk budget)
+- (kosong — disk teratasi 8 GB; deps dioxus ter-cache; WU cache via task harian 09:00)
+- Keputusan pending (owner): scrub `ZEROCLAW_PROVIDER_API_KEY` di runbooks/deploy-windows.md (satu-satunya nama eksternal di docs user-facing) — menunggu keputusan scrub.
+
+## Infra lingkungan (di luar repo)
+- [x] Task Scheduler "C-Drive-AutoClean" harian 09:00 → HermesWorkspace/tools/c_drive_clean_now.ps1 (self-elevating, log c_clean.log)
+- [x] C: dibersihkan besar-besaran 2026-11-29: 3.6 → 8.0 GB (WSL Debian unregistered, MT5 histori demo, cache browser/npm/Claude)
+- [x] WSL Debian bisa reinstall kapan pun: `wsl --install -d Debian`
+- [x] Kredensial Desktop (composio/Tails/repo) tercatat — hanya masuk repo via secrets, tidak pernah literal

@@ -113,6 +113,8 @@ Response 200:
 
 Polling: UI melakukan **Cek Napas** tiap 5 detik, request timeout 2s.
 
+**Ruang lingkup Cek Napas**: endpoint ini mengukur kesehatan **Pintu Pipipiw** saja (status inti + komponen). Polling approval **Izin Dulu** adalah loop terpisah ke Kandang (lihat §6.2a) — kegagalan Kandang tidak boleh merusak indikator napas Pintu, dan sebaliknya.
+
 ### 3.2 Agents
 
 ```
@@ -209,18 +211,45 @@ POST /config/reload
 Response 200: {"reloaded": true, "errors": []}
 ```
 
-### 3.7 Izin Dulu (via Pipa :3000)
+### 3.7 Izin Dulu (kontrak Kandang :7420)
+
+Sumber kebenaran: ADR 0004 §3.2. Antrian approval dimiliki **Kandang** — UI bicara langsung ke Kandang, tidak melalui Pintu Pipipiw. Pipa (:3000) hanya relay A2A/MCP; Pipa tidak melayani approval.
+
+Client: `KandangClient` (app/src/gateway.rs) — `Authorization: Bearer $KANDANG_HUB_TOKEN` untuk semua `/api/*`, plus header `x-duct-actor: human:owner` (ADR 0002 §3.1-3.2). Origin non-loopback ditolak fail-closed di sisi klien (`assert_loopback`).
 
 ```
-POST http://127.0.0.1:3000/approvals
-Body: {"action": "...", "risk": "low|medium|high", "context": {...}}
-Response 202: {"approval_id": "..."}
+GET http://127.0.0.1:7420/api/approvals?status=pending
+Response 200:
+{
+  "approvals": [
+    {
+      "id": "approval-uuid",
+      "actor": "human:owner",
+      "target": "...",
+      "action": "...",
+      "scope": "...",
+      "params_hash": "sha256-hex",
+      "status": "pending",
+      "mission_id": "...",
+      "created_at": "2026-11-30T12:00:00Z",
+      "expires_at": "2026-11-30T12:05:00Z",
+      "decided_at": null,
+      "decided_by": null
+    }
+  ]
+}
 
-GET http://127.0.0.1:3000/approvals/{id}
-Response 200: {"state": "pending" | "approved" | "rejected", "decided_by": "human"}
+POST http://127.0.0.1:7420/api/approvals/{id}/approve    → tombol Boleh
+POST http://127.0.0.1:7420/api/approvals/{id}/deny
+Body: {"reason": "…"}                                    → tombol Jangan
+Response 200: keputusan dicatat di Buku Harian (append-only, 0600).
 
-Decision diteruskan Kandang (:7420) ke antrian; keputusan dicatat di Buku Harian (append-only, 0600).
+Response 409: approval sudah diputuskan atau tempo habis.
 ```
+
+**409 bukan error mentah.** UI memetakan 409 ke pesan persona: *"izin ini sudah diputuskan"* atau *"tempohnya habis"* — bukan teks HTTP (detail enum `DecisionError` di §6.2a).
+
+**Binding yang harus ditampilkan jujur** (ADR 0004 §3.2): approval terikat `actor + target + action + scope + params_hash` — sekali pakai, ada tempo (`approvals_ttl_sec`), ganti satu parameter = batal. Pill menampilkan hash pendek (8 char pertama) + target + action, bukan "izinkan semuanya".
 
 ### 3.8 Kandang (:7420)
 
@@ -303,16 +332,81 @@ impl GatewayClient {
 }
 ```
 
-### 6.2 D3 overlay.rs — Mode Tempel & Mode Tembus
+### 6.2 D3/E1 overlay.rs — kontrak Gundukan (E1 terkomit, 2026-11-30)
+
+E1 terkomit memakai **jendela utama yang di-morph** jadi pill (penyimpangan sementara dari ADR 0003 §2 — alasan dan jalan pulang di §6.2a). Kontrak aktif:
 
 ```rust
-pub struct OverlayWindow;
-impl OverlayWindow {
-    pub fn toggle_always_on_top(window: &dioxus_desktop::tao::window::Window);
-    pub fn set_transparent(window: &..., transparent: bool);
-    pub fn set_clickthrough(window: &..., enabled: bool); // Mode Tembus: mouse pass-through
+// app/src/overlay.rs
+pub struct GundukanState {
+    hwnd: isize,          // HWND jendela pill (E1: jendela utama)
+    visible: AtomicBool,  // mode visible, dibaca thread hit-test
+}
+impl GundukanState {
+    pub fn hwnd(&self) -> isize;
+    pub fn is_visible(&self) -> bool;
+    pub fn set_visible(&self, visible: bool); // SetWindowRgn: full pill vs strip 6px
+}
+
+pub struct Gundukan;
+impl Gundukan {
+    /// Morph jendela jadi pill 320x48 top-center + jalankan 2 thread daemon.
+    pub fn attach(
+        window: &dioxus_desktop::tao::window::Window,
+        on_click: std::sync::mpsc::Sender<()>,
+    ) -> std::sync::Arc<GundukanState>;
 }
 ```
+
+Komponen pendukung di modul yang sama (helper E1, tetap terpakai fase berikutnya):
+
+| Simbol | Kontrak |
+|--------|---------|
+| `PILL_W=320, PILL_H=48, PEEK_H=6` | Dimensi pill + strip tersembunyi |
+| `set_gundukan_style(hwnd)` | `WS_EX_NOACTIVATE \| WS_EX_TOOLWINDOW \| WS_EX_TOPMOST` |
+| `set_pill_visible(hwnd, visible)` / `set_visible` | Region `SetWindowRgn` full pill vs strip 6px (pola Alice) |
+| `assert_topmost(hwnd)` | Re-assert `HWND_TOPMOST` tanpa aktivasi (heartbeat tiap 2s — Windows bisa drop topmost bit) |
+| `spawn_hit_test(state, on_click)` | Thread 100ms: kursor di rect pill + `GetAsyncKeyState(VK_LBUTTON)` **edge-detect** + `is_visible()` → kirim `()` lewat `Sender<()>`. **Tanpa koordinat** — klik = satu sinyal, keputusan aksi di penerima |
+| `spawn_heartbeat(state)` | Thread 2s: `assert_topmost` berkala |
+| `fullscreen_active()` | Gate `SHQueryUserNotificationState == QUNS_BUSY \| QUNS_RUNNING_D3D_FULL_SCREEN` — pill diam saat user game/presentasi |
+
+Mode Tempel / Mode Tembus pindah jadi **sub-bagian helper** (`toggle_always_on_top`, `set_transparent`, `set_clickthrough`) — masih ada di overlay.rs untuk fase berikutnya, bukan lagi kontrak utama overlay.
+
+### 6.2a Kontrak E2 — window pill terpisah + Izin Dulu popup
+
+Kontrak fase E2 (belum diimplementasikan; sumber keputusan ADR 0003 §2, ADR 0004 §3.2-3.4):
+
+**Window pill terpisah, satu event loop.** Pill dibuat via `DesktopService::new_window(dom, cfg) -> PendingDesktopContext` (dioxus-desktop 0.7.10, desktop_context.rs:141) — jendela kedua dalam event loop yang sama. **Larangan keras**: tidak ada `launch()` kedua, tidak ada `EventLoop::new_any_thread()` — keduanya panic di Windows (tao single-thread). Catatan: `new_window` async karena WebView2 tidak boleh bikin window dari dalam webview callback (threading model WebView2).
+
+**Wajib restore morf E1.** E2 harus mengembalikan jendela utama ke bentuk normal (undo dari `Gundukan::attach`), urutan:
+1. **Region**: `SetWindowRgn(hwnd, NULL)` — hapus region clip, area penuh kembali.
+2. **Style**: hapus EX flags `WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TOPMOST` dari `GWL_EXSTYLE` (baca-modif-tulis, bukan overwrite).
+3. **Size/decorations**: `set_decorations(true)`, `set_resizable(true)`, ukuran kembali ke default app (420×320, design.md §4).
+4. **Posisi**: kembali ke posisi normal (bukan top-center y=0).
+
+**Klik pill = restore penuh jendela utama.** Penerima sinyal `on_click` memanggil `set_minimized(false)` **lalu** `set_focus()`. `set_focus()` saja TIDAK meng-un-minimize (koreksi komentar main.rs:36 yang menyatakan "cukup fokuskan").
+
+**Pill hilang saat jendela utama visible.** Kontrak ADR 0003 baris 37: pill hanya hidup saat jendela utama minimized; begitu main visible, pill disembunyikan.
+
+**Popup approval & fokus.** Tombol Boleh/Jangan butuh fokus (window pill NOACTIVATE tidak bisa menerima klik UI yang butuh aktivasi). **Keputusan terkunci (owner)**: window pill BARU dibuat **tanpa `WS_EX_NOACTIVATE`** selama popup approval terbuka — pill boleh menerima fokus sejenak; saat popup tutup, style dikembalikan ke ekstile pill penuh. Hit-test koordinat (penambahan koordinat ke sinyal klik) hanya dicatat sebagai **fallback**, bukan pilihan utama.
+
+**State machine pill.** `idle | working | waiting | done | error` (dari siklus run ala Orbit, ADR 0004 §2.3; ADR 0003 §4). **Pemegang kebenaran = signal Dioxus di komponen pill** — bukan `GundukanState` FFI. `GundukanState` hanya di-extend untuk `hwnd`/`visible` (kebutuhan thread hit-test/heartbeat), bukan state UI.
+
+**Polling approval terpisah.** Data approval diambil dari `GET /api/status` Kandang (stats + pending_approvals + policy summary, satu endpoint untuk FR-12) dalam **loop coroutine terpisah dari Cek Napas**, interval 5 detik (ADR 0004 §3.4). Loop terpisah supaya kegagalan Kandang tidak merusak indikator napas Pintu Pipipiw.
+
+**409 → `DecisionError`.** `KandangClient::approve/deny` mengembalikan enum:
+
+```rust
+pub enum DecisionError {
+    SudahDiputuskan, // 409, approval sudah decided
+    TempoHabis,      // 409, expires_at lewat
+    Lain(String),    // 409 lainnya / body tak dikenal
+}
+```
+
+Dipetakan dari HTTP status 409 + body. UI mapping: `SudahDiputuskan` → *"izin ini sudah diputuskan"*, `TempoHabis` → *"tempohnya habis"*, `Lain(msg)` → pesan persona + detail. Error jaringan/HTTP lain tetap jalur error biasa.
+
+**UI popup Izin Dulu.** Popup muncul **di bawah pill**: pill tetap 320×48 top-center, popup 320×~120 persis di bawahnya. Isi popup: `target`, `action`, hash pendek (8 char pertama `params_hash`), `expires_at`, tombol **Boleh** / **Jangan** (kontrak persona). Detail visual: design.md §5.7.
 
 ### 6.3 D4 theme.rs
 

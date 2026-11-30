@@ -44,7 +44,8 @@ CARGO_TARGET_DIR=... cargo test --workspace
 ```
 
 **Kriteria**:
-- `pitipiwpiw-app` tests pass (jika ada)
+- `pitipiwpiw-app` tests pass — **3 test kontrak gateway.rs** (sudah pass 2026-11-30): loopback diterima, origin non-loopback ditolak klien (fail-closed), konstanta `x-duct-actor: human:owner`
+- Kasus kontrak ADR 0004 (7 kasus, tabel §6 ADR 0004): request tanpa header aktor, Bearer salah/absen → 401, origin non-loopback (server+client), `approve` non-pending → 409 mulus, params hash mismatch, trust `exploratory` → `needs_you`, kill switch → "istirahat dipaksa" — dites dengan **mock server Kandang/Pipa**, ditambahkan bertahap di fase G2 berikutnya
 - Modul memori internal vendored tests pass termasuk `self_rag` (Phase D5)
 - Modul providers internal vendored tests pass termasuk `fusion`, `routing_strategy` (Phase D6)
 
