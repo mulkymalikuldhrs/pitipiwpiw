@@ -391,7 +391,9 @@ Referensi notch "hidup" terverifikasi (riset 2026-12-01, semua pola di bawah ter
 - Hidden until hover: **terkomit** — `IdleMode::{Clock, StripInvis}` di `overlay.rs` (default `Clock`, sesuai kontrak). Strip 2px via `RegionMode::Invis` (`STRIP_INVIS_H=2`); thread `spawn_hover` poll 150ms: kursor masuk rect → region Full, keluar → Invis. Gate fullscreen aktif; popup Waiting tidak diganggu.
 - Konflik Peek vs Invis tuntas: `set_visible` dan `set_pill_visible(hwnd, visible, mode)` 3-negasi — Cek Napas/fullscreen tidak lagi menimpa strip invis dengan Peek 6px; `sync_pill_dengan_main(hwnd, mode)` membawa mode dari `GundukanState::idle_mode()`.
 - Drag top-edge: **tetap E2b** (kontrak §6.2c) — window utama di-morph, drag akan memindah jendela penuh.
-- Verifikasi: check + clippy `-D warnings` + test 5/5 + fmt PASS (CI-grade; run visual menunggu sesi owner).
+- Verifikasi: check + clippy `-D warnings` + test 8/8 + fmt PASS (CI-grade; run visual menunggu sesi owner).
+- Opsi user Clock↔StripInvis: **terkomit tahap 2** (2026-12-01, komit c98daa3) — `prefs.rs` `GundukanPrefs` persist lokal `%APPDATA%\Pitipiwpiw\gundukan.json` (on-device murni, ADR 0003 §3.3; file rusak/absen = default Clock no-panic). UI: checkbox "gundukan nyamar sampai di-hover" di jendela utama → `set_idle_mode` + save; mode tersimpan diterapkan saat attach. 3 test baru.
+- Stays-on-top vs hide di fullscreen: default **sembunyi** sudah jalan sejak E1; opsi "tetap di atas" menyusul (kontrak §6.2b, satu flag `fullscreen_stay` + bypass gate Cek Napas).
 
 ### 6.2c Kontrak E2 — window pill terpisah + Izin Dulu popup
 

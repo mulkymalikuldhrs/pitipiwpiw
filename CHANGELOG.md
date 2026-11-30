@@ -4,6 +4,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/); versi seman
 
 ## [Unreleased]
 
+### E-vis tahap 2 — opsi user mode idle (c98daa3)
+- `prefs.rs` `GundukanPrefs`: persist lokal `%APPDATA%\Pitipiwpiw\gundukan.json` (on-device murni, ADR 0003 §3.3); file rusak/absen = default Clock, no-panic
+- Checkbox "gundukan nyamar sampai di-hover" di jendela utama: toggle Clock↔StripInvis → `set_idle_mode` + save; mode tersimpan diterapkan saat attach
+- Gates: check 0 warn, clippy -D warnings, test 8/8 (3 test prefs baru), fmt PASS
+
+### E-vis tahap 1 — hidden until hover (ea57153 + 054af20)
+- `IdleMode::{Clock, StripInvis}` (default Clock) + `RegionMode::{Full, Peek, Invis}` strip 2px di overlay.rs; thread `spawn_hover` poll 150ms (masuk→Full, keluar→Invis; gate fullscreen; popup Waiting aman)
+- `set_visible`/`set_pill_visible(hwnd,visible,mode)`/`sync_pill_dengan_main(hwnd,mode)` mode-aware — Cek Napas tidak menimpa Invis
+- Setter publik `GundukanState::set_idle_mode(mode)` + stub non-windows
+
 ### E2 Izin Dulu popup (16c3df9)
 - Popup approval satu-window: morph pill 320×48 ↔ 320×168 (`set_pill_morph`), `ApprovalPopup` (design.md §5.7: IZIN DULU, target, aksi, hash 8-char, tombol Boleh/Jangan)
 - `Gundukan::detach` — undo morf E1 urut: region → EX flags → decorations/size → posisi
