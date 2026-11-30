@@ -64,3 +64,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/); versi seman
 
 ### Catatan Lingkungan
 - Disk C: kritis (~1.5 GB). npm-cache dibersihkan (+538 MB); cargo registry cache di-trim (456→408 MB). dx-target sempat terhapus auto-cleaner user — bukan error, rebuild.
+
+## Unreleased
+
+### ADR 0006 — Ekspansi Autonomy (usulan, menunggu owner)
+- Riset 3 jalur: gap analysis runtime vendored + pola self-writing skills eksternal + pola delegation/recall/compaction/self-modify.
+- ADR 0006: 6 mekanisme F1-F6 (self-skills, recall 3 jalur, kompaksi sadar, delegasi sub-agent, self-modify personality, self-eval) dengan gate keamanan (skill self-authored = untrusted, Izin Dulu tetap pintu, drift guard ledger).
+- specs.md v1.2: section 8 Autonomy Contracts (F1-F6) + acceptance criteria per fase.
+- todo.md: Phase F baru (urutan F6 → F1 → F3 → F2 → F5 → F4).
+- Tidak ada kode — kontrak dulu, konsisten aturan proyek.

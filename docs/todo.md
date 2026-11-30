@@ -33,6 +33,17 @@ Status board hidup. Sinkron dengan docs/criteria.md (gates) dan blueprint.md (fa
 - [ ] D6 `runtime/.../{fusion,routing_strategy}.rs` → specs.md §6.5 — skeleton + 5+5 test tertulis, terkomit sama dengan D5; **verifikasi CI-only**
 - [ ] D7 `runtime/.../mcp_server.rs` — tetap sebagai endpoint internal Pintu Pipipiw, bukan produk user-facing (ADR 0002 §5) → specs.md §6.6 — skeleton tertulis, terkomit sama dengan D5; **compile check CI-only**
 
+## Phase F — Autonomy Expansion (ADR 0006, kontrak specs.md §8)
+
+Urutan: F6 dulu (prasyarat semua), lalu F1 → F3 → F2 → F5 → F4. Semua skeleton di runtime vendored; verifikasi build CI-only sampai disk lega (keputusan D5-D7). Brief: `docs/runbooks/brief-autonomy-expansion.md`.
+
+- [ ] F6 Self-eval gate: live mode eval runner + `Verdict{Pass,Fail,Inconclusive}`; agent panggil sebelum klaim selesai (specs.md §8.1)
+- [ ] F1 Self-writing skills: gate 2-eksekusi + evidence quote; delta-only komit; untrusted scope; lifecycle draft→validated→promoted→deprecated (specs.md §8.2)
+- [ ] F3 Kompaksi sadar: masking dulu → threshold soft → LLM summary keep-first/keep-last; invariant preamble+Izin Dulu tak terkompasi; telemetri ke Gundukan (specs.md §8.3)
+- [ ] F2 Memory recall 3 jalur: blok inti in-context / just-in-time read / search sebelum model call; scoping agent_id+run_id (specs.md §8.4)
+- [ ] F5 Self-modify personality: ledger decision 5 field; append beratributi otomatis, rewrite = Izin Dulu; patch git bisa di-diff; drift guard (specs.md §8.5)
+- [ ] F4 Delegasi sub-agent: star topology, agents-as-tools, definisi deklaratif, satu-file-satu-owner; fan-out/DAG fase lanjutan (specs.md §8.6)
+
 ## Phase E — Antarmuka Proaktif & Personalisasi (ADR 0003, kontrak ADR 0004)
 - [x] E1 Gundukan Mini (2026-11-30): jendela utama morph jadi pill 320x48 top-center — `Gundukan::attach` (style `WS_EX_NOACTIVATE|WS_EX_TOOLWINDOW|WS_EX_TOPMOST`, region SetWindowRgn full/strip-6px, posisi top-center), hit-test thread 100ms edge-detect klik → fokus ulang, heartbeat topmost tiap 2s, gate fullscreen `SHQueryUserNotificationState` di loop Cek Napas. Window pill TERPISAH menyusul di E2. (verifikasi visual pending — prasyarat E2)
 - [x] E2 Izin Dulu popup di gundukan (2026-11-30, komit 16c3df9): popup approval satu-window (morph pill 320×48 ↔ 320×168), tombol `Boleh` / `Jangan` langsung dari pill (ADR 0002 §5 + ADR 0003 §4). Acceptance criteria (kontrak specs.md §6.2a):

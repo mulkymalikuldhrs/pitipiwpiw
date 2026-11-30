@@ -3,7 +3,7 @@
 Kontrak ini tidak bercanda. Judul boleh, isinya tidak.
 
 Tanggal: 2026-11-28  
-Versi: 1.1  
+Versi: 1.2 (1.1 + Autonomy Contracts F1-F6 per ADR 0006)  
 Status: Final
 
 ---
@@ -460,6 +460,54 @@ impl McpServer {
 | D5 self_rag.rs | modul memori | unit test self_rag | manual w/ live memory |
 | D6 fusion+routing | modul providers | unit test fusion, routing | manual |
 | D7 mcp_server | modul Pintu Pipipiw | — | manual w/ MCP client |
+
+---
+
+## 8. Autonomy Contracts (F1-F6, per ADR 0006)
+
+Kontrak fase autonomy ekspansi. Semua skeleton di runtime vendored (pola D5-D7), modul baru saja — upstream tidak direfactor. Verifikasi build mengikuti keputusan D5-D7 (CI-only sampai disk lega).
+
+### 8.1 F6 Self-Eval Gate (PRASYARAT SEMUA)
+- Implementasi live mode di eval runner (modul eval internal vendored; sekarang replay-only).
+- Kontrak: `eval_run(case) -> Verdict { Pass, Fail(reason), Inconclusive }`; agent memanggil sebelum klaim selesai; Inconclusive = jangan klaim.
+- Self-eval tidak menurunkan G1-G8.
+
+### 8.2 F1 Self-Writing Skills
+- Dasar: SkillCreator/SkillImprover yang sudah ada (modul skills internal vendored).
+- Gate: skill komit hanya bila ≥2 eksekusi sukses + evidence quote verbatim; komit = delta (bukan rewrite); counters helpful/harmful.
+- Isolasi: skill self-authored = untrusted; tanpa pin content hash dilarang fetch URL eksternal; scope permission sama dengan skill eksternal; versioned git di data dir.
+- Lifecycle: `skills/_draft/` → validated (≥N pakai) → promoted → deprecated (GC zero-use 28 hari, one-in-one-out budget katalog).
+
+### 8.3 F3 Kompaksi Sadar
+- Urutan: (1) masking/truncate output tool lama, (2) threshold event soft, (3) LLM summary keep-first+keep-last+middle.
+- Invariant: preamble + kontrak Izin Dulu TIDAK PERNAH terkompasi; keputusan durable tinggal di ledger (8.5), bukan ringkasan; event log asli imutabel (view yang dikompres); `forgotten_event_ids` tercatat.
+- Telemetri: event "sesi terkompaksi" tersedia untuk UI Gundukan (tampil, tidak diam).
+
+### 8.4 F2 Memory Recall Tiga Jalur
+- Jalur 1 blok inti selalu-in-context (cap ukuran per blok); Jalur 2 just-in-time read on-demand; Jalur 3 search sebelum model call (multi-signal: semantic+keyword+entity+temporal).
+- Scoping wajib `agent_id/run_id` — memori lintas sesi tidak tercampur.
+- Refleksi background (sleep-time) menulis ke blok inti via jalur yang sama dengan F5, bukan loop utama.
+
+### 8.5 F5 Self-Modify Personality
+- Personality edit = procedural memory: append kecil beratribusi (sumber + tanggal, ≥2 observasi) = otomatis; rewrite/reset/prune = Izin Dulu wajib.
+- Decision ledger (SQLite): `rule, why, evidence, revisit_when, status(provisional→active→revised→retired), supersedes`; retired ditandai, tidak dihapus.
+- Edit = patch bisa di-diff (git di data dir); cap baris personality file; revert menarik audit memori ikutan (drift guard, ADR 0006 §5).
+
+### 8.6 F4 Delegasi Sub-Agent
+- Star topology, agents-as-tools (stateless), definisi deklaratif (TOML/struct: nama, tools allowlist, prompt).
+- Invariant: satu file = satu owner per task; hasil = serde schema tervalidasi sebelum diterima manager; hasil sub-agent → memory induk; sub-agent tidak pernah bicara langsung ke user (aksi berbahaya lewat Izin Dulu di manager).
+- Fan-out paralel/DAG = fase lanjutan (prasyarat task list dependency + file locking), bukan F4 awal.
+
+### 8.7 Acceptance Criteria per Fase F
+
+| Fase | Check | Gate utama |
+|------|-------|------------|
+| F6 eval live | modul eval internal | verdict roundtrip + inconclusive tidak klaim |
+| F1 skills | modul skills internal | 2-eksekusi gate + untrusted scope + delta-only komit |
+| F3 kompaksi | modul agent internal | keep-first invariant + forgotten_event_ids |
+| F2 recall | modul memory internal | 3 jalur injeksi + scoping test |
+| F5 personality | modul agent internal | ledger roundtrip + Izin Dulu pada rewrite |
+| F4 delegasi | modul subagent internal | schema-validated hasil + satu-owner |
 
 ---
 
