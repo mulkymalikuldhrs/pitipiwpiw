@@ -17,7 +17,7 @@ Status: PITIPIWPIW v0.1.2 (ADR 0003 + 0004)
 | Buat UI | [design.md](./design.md) |
 | Verifikasi selesai | [criteria.md](./criteria.md) (G1-G8) |
 | Navigasi file/struktur | [graph.md](./graph.md), [structure.md](./structure.md) |
-| Keputusan arsitektur | [ADR 0001](./adr/0001-pemisahan-jendela-inti.md), [ADR 0002](./adr/0002-pitipiwpiw-identity-integration.md), [ADR 0003](./adr/0003-antarmuka-proaktif-dan-personalisasi.md), [ADR 0004](./adr/0004-ambil-implementasi-duct-dhaheros.md) |
+| Keputusan arsitektur | [ADR 0001](./adr/0001-pemisahan-jendela-inti.md), [ADR 0002](./adr/0002-pitipiwpiw-identity-integration.md), [ADR 0003](./adr/0003-antarmuka-proaktif-dan-personalisasi.md), [ADR 0004](./adr/0004-ambil-implementasi-duct-dhaheros.md), [ADR 0005](./adr/0005-fallback-satu-window-e2.md) |
 | Deploy | [runbooks/deploy-windows.md](./runbooks/deploy-windows.md) |
 | Debug memory | [runbooks/debug-memory.md](./runbooks/debug-memory.md) |
 | Konteks rencana asal | [blueprint.md](./blueprint.md) |
@@ -41,9 +41,10 @@ Status: PITIPIWPIW v0.1.2 (ADR 0003 + 0004)
 13. [adr/0002-pitipiwpiw-identity-integration.md](./adr/0002-pitipiwpiw-identity-integration.md) — identitas penuh + integrasi tiga lapis (Pintu Pipipiw, Kandang, Pipa)
 14. [adr/0003-antarmuka-proaktif-dan-personalisasi.md](./adr/0003-antarmuka-proaktif-dan-personalisasi.md) — pill notch, Denyut personalisasi, Wawasan /insight
 15. [adr/0004-ambil-implementasi-duct-dhaheros.md](./adr/0004-ambil-implementasi-duct-dhaheros.md) — apa yang diambil dari DUCT & DhaherOS, kontrak per fase E
-16. [_index.md](./_index.md) — file ini
-17. [runbooks/deploy-windows.md](./runbooks/deploy-windows.md) — SOP build & deploy
-18. [runbooks/debug-memory.md](./runbooks/debug-memory.md) — SOP diagnosis memory
+16. [adr/0005-fallback-satu-window-e2.md](./adr/0005-fallback-satu-window-e2.md) — fallback satu-window popup Izin Dulu, E2b ditunda dengan stop-loss spike
+17. [_index.md](./_index.md) — file ini
+18. [runbooks/deploy-windows.md](./runbooks/deploy-windows.md) — SOP build & deploy
+19. [runbooks/debug-memory.md](./runbooks/debug-memory.md) — SOP diagnosis memory
 
 ---
 
