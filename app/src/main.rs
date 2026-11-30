@@ -289,6 +289,8 @@ fn App() -> Element {
 
     // E2d: pill hilang saat jendela utama visible (ADR 0003 baris 37).
     // Poll 500ms IsWindowVisible di thread ringan, panggil set_pill_visible.
+    // E-vis: mode idle dibaca dari state (default Clock; StripInvis menyusul
+    // konfigurasi user fase lanjutan) — strip 2px tak terlihat saat sembunyi.
     use_hook(move || {
         let Some(g) = gundukan.peek().cloned() else {
             return;
@@ -296,7 +298,7 @@ fn App() -> Element {
         std::thread::spawn(move || {
             loop {
                 std::thread::sleep(std::time::Duration::from_millis(500));
-                overlay::sync_pill_dengan_main(g.hwnd());
+                overlay::sync_pill_dengan_main(g.hwnd(), g.idle_mode());
             }
         });
     });

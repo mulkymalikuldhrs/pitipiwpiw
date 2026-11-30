@@ -19,11 +19,51 @@ const PILL_W: i32 = 320;
 const PILL_H: i32 = 48;
 /// Tinggi strip saat pill "tersembunyi" — cuma menyembul 6px.
 const PEEK_H: i32 = 6;
+/// E-vis (kontrak specs.md §6.2b): tinggi strip tak terlihat — region 2px
+/// dengan alpha 0. Strip ini TIDAK memengaruhi hit-test: rect window tetap
+/// PILL_W×PILL_H, hover di area itu tetap terdeteksi.
+const STRIP_INVIS_H: i32 = 2;
+
+/// Mode tampilan idle pill (E-vis, pola Oyenza "hidden until hover").
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum IdleMode {
+    /// Default: pill penuh; tersembunyi = menyembul strip 6px (pola Alice E1).
+    #[default]
+    Clock,
+    /// Hidden until hover: tersembunyi = strip 2px tak terlihat; muncul
+    /// penuh saat kursor masuk area pill, hilang lagi saat keluar.
+    StripInvis,
+}
 
 /// Status Gundukan: hwnd pill + mode visible (dibaca thread hit-test).
 pub struct GundukanState {
     hwnd: isize,
     visible: AtomicBool,
+    /// E-vis: mode idle (Clock default, StripInvis = hidden until hover).
+    /// Ditulis dari UI thread sekali saat attach; dibaca thread hit-test.
+    idle_mode: AtomicIdleMode,
+}
+
+/// AtomicIdleMode: wrapper AtomicU8 untuk IdleMode (thread-safe lintas
+/// hit-test thread dan UI thread tanpa Mutex).
+#[derive(Default)]
+struct AtomicIdleMode(std::sync::atomic::AtomicU8);
+
+impl AtomicIdleMode {
+    fn load(&self) -> IdleMode {
+        match self.0.load(Ordering::Relaxed) {
+            1 => IdleMode::StripInvis,
+            _ => IdleMode::Clock,
+        }
+    }
+    #[allow(dead_code)] // setter dipakai fase konfigurasi user (E-vis lanjutan).
+    fn store(&self, m: IdleMode) {
+        let v = match m {
+            IdleMode::Clock => 0,
+            IdleMode::StripInvis => 1,
+        };
+        self.0.store(v, Ordering::Relaxed);
+    }
 }
 
 impl GundukanState {
@@ -32,6 +72,7 @@ impl GundukanState {
         Self {
             hwnd,
             visible: AtomicBool::new(true),
+            idle_mode: AtomicIdleMode::default(),
         }
     }
 
@@ -43,25 +84,77 @@ impl GundukanState {
         self.visible.load(Ordering::Relaxed)
     }
 
-    /// Tampilkan atau sembunyikan pill (menyembul 6px saat tersembunyi).
+    /// E-vis: baca mode idle (pemanggil: thread hover-detek).
+    fn idle(&self) -> IdleMode {
+        self.idle_mode.load()
+    }
+
+    /// E-vis: getter publik mode idle untuk caller tanpa state internal
+    /// (sync loop main.rs hanya pegang Arc<GundukanState>).
+    pub fn idle_mode(&self) -> IdleMode {
+        self.idle_mode.load()
+    }
+
+    /// Tampilkan atau sembunyikan pill. Mode Clock: sembunyi = menyembul
+    /// 6px (pola Alice E1). Mode StripInvis (E-vis): sembunyi = strip 2px
+    /// tak terlihat — hover thread pegang kebangkitan penuh, sini pegang
+    /// kepergiannya, jadi Cek Napas/fullscreen tidak menimpa Invis dengan Peek.
     #[cfg(windows)]
     pub fn set_visible(&self, visible: bool) {
         self.visible.store(visible, Ordering::Relaxed);
+        let mode = if visible {
+            RegionMode::Full
+        } else if self.idle() == IdleMode::StripInvis {
+            RegionMode::Invis
+        } else {
+            RegionMode::Peek
+        };
         unsafe {
-            set_pill_region(self.hwnd, visible);
+            set_pill_region3(self.hwnd, mode);
         }
     }
-
     #[cfg(not(windows))]
     pub fn set_visible(&self, _visible: bool) {}
 }
 
 #[cfg(windows)]
 unsafe fn set_pill_region(hwnd: isize, visible: bool) {
+    unsafe {
+        set_pill_region3(hwnd, RegionMode::from_visible(visible));
+    }
+}
+
+/// Mode region 3-negasi (E-vis kontrak specs.md §6.2b): full pill / strip
+/// 6px menyembul / strip 2px tak terlihat (alpha 0 via region tipis saja).
+#[cfg(windows)]
+enum RegionMode {
+    Full,
+    Peek,
+    /// Strip 2px di tepi atas: nyaris tak kasatmata (region cuma 2px,
+    /// sisanya clip). Rect window tetap PILL_W×PILL_H — hover tetap kena.
+    Invis,
+}
+
+#[cfg(windows)]
+impl RegionMode {
+    fn from_visible(visible: bool) -> Self {
+        if visible { Self::Full } else { Self::Peek }
+    }
+    fn dimensi(self) -> (i32, i32) {
+        match self {
+            Self::Full => (PILL_H, 24),
+            Self::Peek => (PEEK_H, 6),
+            Self::Invis => (STRIP_INVIS_H, 2),
+        }
+    }
+}
+
+#[cfg(windows)]
+unsafe fn set_pill_region3(hwnd: isize, mode: RegionMode) {
     use windows::Win32::Foundation::HWND;
     use windows::Win32::Graphics::Gdi::{CreateRoundRectRgn, SetWindowRgn};
 
-    let (h, radius) = if visible { (PILL_H, 24) } else { (PEEK_H, 6) };
+    let (h, radius) = mode.dimensi();
     unsafe {
         let hrgn = CreateRoundRectRgn(0, 0, PILL_W, h, radius, radius);
         SetWindowRgn(HWND(hwnd as *mut _), hrgn, windows::Win32::Foundation::TRUE);
@@ -121,16 +214,23 @@ pub fn assert_topmost(hwnd: isize) {
 #[cfg(not(windows))]
 pub fn assert_topmost(_hwnd: isize) {}
 
-/// Terlihat via SetWindowRgn: full pill vs strip 6px (pola Alice).
+/// Terlihat via SetWindowRgn (E-vis mode-aware): caller tanpa state (hanya
+/// hwnd, mis. sync loop) dapat menyatakan mode idlenya sendiri. Default
+/// Clock = perilaku E1 (strip 6px); StripInvis = strip 2px tak terlihat.
 #[cfg(windows)]
-pub fn set_pill_visible(hwnd: isize, visible: bool) {
+pub fn set_pill_visible(hwnd: isize, visible: bool, mode: IdleMode) {
+    let region = match (visible, mode) {
+        (true, _) => RegionMode::Full,
+        (false, IdleMode::StripInvis) => RegionMode::Invis,
+        (false, IdleMode::Clock) => RegionMode::Peek,
+    };
     unsafe {
-        set_pill_region(hwnd, visible);
+        set_pill_region3(hwnd, region);
     }
 }
 
 #[cfg(not(windows))]
-pub fn set_pill_visible(_hwnd: isize, _visible: bool) {}
+pub fn set_pill_visible(_hwnd: isize, _visible: bool, _mode: IdleMode) {}
 
 /// Morph popup (kontrak E2 langkah 6): region pill 320×48 → 320×168 saat
 /// popup Izin Dulu terbuka, kembali 48 saat tutup. Region bukan ukuran —
@@ -157,10 +257,10 @@ pub fn set_pill_morph(_hwnd: isize, _popup_buka: bool) {}
 /// Poll 500ms dari main.rs di thread ringan; region sengaja tidak
 /// memengaruhi AtomicBool visible — gate hit-test tetap milik GundukanState.
 #[cfg(windows)]
-pub fn sync_pill_dengan_main(pill_hwnd: isize) {
+pub fn sync_pill_dengan_main(pill_hwnd: isize, mode: IdleMode) {
     // Morph E1: pill == jendela utama, jadi cek IsIconic langsung.
     let seharusnya = is_main_minimized(pill_hwnd);
-    set_pill_visible(pill_hwnd, seharusnya);
+    set_pill_visible(pill_hwnd, seharusnya, mode);
 }
 
 /// Cek IsIconic pada window (morph E1: pill == main window).
@@ -172,7 +272,7 @@ fn is_main_minimized(hwnd: isize) -> bool {
 }
 
 #[cfg(not(windows))]
-pub fn sync_pill_dengan_main(_pill_hwnd: isize) {}
+pub fn sync_pill_dengan_main(_pill_hwnd: isize, _mode: IdleMode) {}
 
 /// Gate tampilan: jangan ganggu saat user presentasi / game fullscreen d3d.
 /// Error query = anggap boleh tampil; gagal query bukan alasan pill hilang.
@@ -249,8 +349,71 @@ fn spawn_heartbeat(state: std::sync::Arc<GundukanState>) {
         .expect("gagal melahirkan thread detak Gundukan");
 }
 
+/// E-vis (kontrak specs.md §6.2b, pola Oyenza "hidden until hover"): thread
+/// hover-detek untuk IdleMode::StripInvis. Kursor masuk area pill → muncul
+/// penuh; keluar → balik strip 2px tak terlihat. Poll 150ms (dikit lebih
+/// lambat dari hit-test klik — hover butuh respons, bukan presisi).
+/// Gate: tidak jalan saat fullscreen_active (pill diam, pola sama E1);
+/// popup Waiting tidak diganggu (region dipegang set_pill_morph).
+#[cfg(windows)]
+fn spawn_hover(state: std::sync::Arc<GundukanState>) {
+    use windows::Win32::Foundation::{POINT, RECT};
+    use windows::Win32::UI::WindowsAndMessaging::{GetCursorPos, GetWindowRect};
+
+    std::thread::Builder::new()
+        .name("gundukan-hover".into())
+        .spawn(move || {
+            // Mem: true = pill tampil penuh karena hover; false = strip invis.
+            let mut hover_muncul = false;
+            loop {
+                std::thread::sleep(std::time::Duration::from_millis(150));
+                if state.idle() != IdleMode::StripInvis {
+                    continue; // mode Clock: biarkan E1/E2d pegang region
+                }
+                if fullscreen_active() {
+                    if hover_muncul {
+                        hover_muncul = false;
+                        unsafe { set_pill_region3(state.hwnd(), RegionMode::Invis) };
+                    }
+                    continue;
+                }
+                unsafe {
+                    let mut pos = POINT::default();
+                    if GetCursorPos(&mut pos).is_err() {
+                        continue;
+                    }
+                    let mut rect = RECT::default();
+                    if GetWindowRect(hwnd_ate(state.hwnd()), &mut rect).is_err() {
+                        continue;
+                    }
+                    let inside = pos.x >= rect.left
+                        && pos.x < rect.right
+                        && pos.y >= rect.top
+                        && pos.y < rect.bottom
+                        // hanya strip atas yang relevant untuk hover: area
+                        // window penuh tetap ada walau region 2px (hit-test
+                        // Windows ikut region, tapi GetWindowRect tidak).
+                        && pos.y < rect.top + PILL_H;
+                    if inside && !hover_muncul {
+                        hover_muncul = true;
+                        set_pill_region3(state.hwnd(), RegionMode::Full);
+                    } else if !inside && hover_muncul {
+                        hover_muncul = false;
+                        set_pill_region3(state.hwnd(), RegionMode::Invis);
+                    }
+                }
+            }
+        })
+        .expect("gagal melahirkan thread hover Gundukan");
+}
+
+#[cfg(windows)]
+fn hwnd_ate(hwnd: isize) -> windows::Win32::Foundation::HWND {
+    windows::Win32::Foundation::HWND(hwnd as *mut _)
+}
+
 #[cfg(not(windows))]
-fn spawn_heartbeat(_state: std::sync::Arc<GundukanState>) {}
+fn spawn_hover(_state: std::sync::Arc<GundukanState>) {}
 
 /// Pembungkus tipis: modul-level namespace untuk `Gundukan::attach`.
 pub struct Gundukan;
@@ -286,12 +449,13 @@ impl Gundukan {
             window.set_outer_position(PhysicalPosition::new(x, 0));
         }
         unsafe {
-            set_pill_region(hwnd, true);
+            set_pill_region3(hwnd, RegionMode::Full);
         }
 
         let state = std::sync::Arc::new(GundukanState::new(hwnd));
         spawn_hit_test(state.clone(), on_click);
         spawn_heartbeat(state.clone());
+        spawn_hover(state.clone());
         state
     }
 
@@ -355,7 +519,9 @@ impl Gundukan {
 
 #[cfg(not(windows))]
 /// Stub state lintas platform: cukup agar API main.rs compile.
-pub struct GundukanStateStub;
+pub struct GundukanStateStub {
+    idle_mode: AtomicIdleMode,
+}
 #[cfg(not(windows))]
 impl GundukanStateStub {
     pub fn hwnd(&self) -> isize {
@@ -365,6 +531,12 @@ impl GundukanStateStub {
         false
     }
     pub fn set_visible(&self, _visible: bool) {}
+    pub fn idle_mode(&self) -> IdleMode {
+        self.idle_mode.load()
+    }
+    fn idle(&self) -> IdleMode {
+        self.idle_mode.load()
+    }
 }
 
 /// HWND dari tao Window — dua jalur: tao punya `hwnd()` (dioxus-desktop re-export),

@@ -387,6 +387,12 @@ Referensi notch "hidup" terverifikasi (riset 2026-12-01, semua pola di bawah ter
 
 **Tidak diadopsi**: Phone drop / paired phones (perlu service eksternal), AI usage tab (bukan scope), maskot karakter (persona Pitipiwpiw berbeda — Gundukan bukan maskot hewan).
 
+**Status implementasi (2026-12-01, komit E-vis):**
+- Hidden until hover: **terkomit** — `IdleMode::{Clock, StripInvis}` di `overlay.rs` (default `Clock`, sesuai kontrak). Strip 2px via `RegionMode::Invis` (`STRIP_INVIS_H=2`); thread `spawn_hover` poll 150ms: kursor masuk rect → region Full, keluar → Invis. Gate fullscreen aktif; popup Waiting tidak diganggu.
+- Konflik Peek vs Invis tuntas: `set_visible` dan `set_pill_visible(hwnd, visible, mode)` 3-negasi — Cek Napas/fullscreen tidak lagi menimpa strip invis dengan Peek 6px; `sync_pill_dengan_main(hwnd, mode)` membawa mode dari `GundukanState::idle_mode()`.
+- Drag top-edge: **tetap E2b** (kontrak §6.2c) — window utama di-morph, drag akan memindah jendela penuh.
+- Verifikasi: check + clippy `-D warnings` + test 5/5 + fmt PASS (CI-grade; run visual menunggu sesi owner).
+
 ### 6.2c Kontrak E2 — window pill terpisah + Izin Dulu popup
 
 Kontrak fase E2 (belum diimplementasikan; sumber keputusan ADR 0003 §2, ADR 0004 §3.2-3.4):

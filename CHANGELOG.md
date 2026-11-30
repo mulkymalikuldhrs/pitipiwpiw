@@ -78,3 +78,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/); versi seman
 - ADR 0006 (ekspansi autonomy F1-F6): status Usulan → **Diterima** (owner). Build strategy Phase F: CI-only sampai disk lega (konsisten keputusan D5-D7).
 - specs.md §6.2b baru: kontrak E-visual pola Oyenza (hidden-until-hover `PILL_STRIP_INVIS`, drag top-edge + persist, fullscreen stay/hide) — referensi studio.oyenza.com, native Rust MIT.
 - todo.md: item E-vis (Pola Oyenza) ditambahkan di Phase E; F6 = fase pertama Phase F.
+
+## 2026-12-01 — E-vis tahap 1: hidden-until-hover terkomit
+- overlay.rs: `IdleMode::{Clock, StripInvis}` (default Clock), `RegionMode::Invis` strip 2px, thread `spawn_hover` poll 150ms (masuk → full pill, keluar → strip invis). Gate fullscreen; popup Waiting aman.
+- `set_pill_visible(hwnd, visible, mode)` + `sync_pill_dengan_main(hwnd, mode)` mode-aware: Cek Napas/fullscreen tidak menimpa strip invis dengan Peek.
+- Gates: check, clippy -D warnings, test 5/5, fmt PASS. Catatan disk: dx-target dihapus sementara (C: penuh 100% saat test pertama); registry src cargo dibersihkan.
