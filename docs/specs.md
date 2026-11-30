@@ -253,7 +253,7 @@ Response 409: approval sudah diputuskan atau tempo habis.
 
 ### 3.8 Kandang (:7420)
 
-Control plane: menerima policy **Aturan Main** (first-match-wins), jadwal, misi, dan menulis **Buku Harian**. Tidak melayani UI langsung; UI berkomunikasi dengan Pintu Pipipiw dan Pipa saja.
+Control plane: menerima policy **Aturan Main** (first-match-wins), jadwal, misi, dan menulis **Buku Harian**. Melayani UI untuk approval Izin Dulu (§3.7) dan polling status FR-12; sisanya lewat Pintu Pipipiw dan Pipa.
 
 ---
 
