@@ -372,7 +372,22 @@ Komponen pendukung di modul yang sama (helper E1, tetap terpakai fase berikutnya
 
 Mode Tempel / Mode Tembus pindah jadi **sub-bagian helper** (`toggle_always_on_top`, `set_transparent`, `set_clickthrough`) — masih ada di overlay.rs untuk fase berikutnya, bukan lagi kontrak utama overlay.
 
-### 6.2a Kontrak E2 — window pill terpisah + Izin Dulu popup
+### 6.2b Kontrak E-visual — pola Oyenza (referensi studio.oyenza.com, MIT, native Rust tanpa web view)
+
+Referensi notch "hidup" terverifikasi (riset 2026-12-01, semua pola di bawah terbukti di produksi):
+
+| Pola Oyenza | Titik integrasi Pitipiwpiw | Kontrak |
+|---|---|---|
+| **Hidden until hover** — idle look jadi strip tak terlihat di tepi atas sampai pointer mendekat | E1 idle look | Mode idle baru `PILL_STRIP_INVIS`: region = strip 1-2px `SetWindowRgn`, alpha 0; hit-test area tetap lebar (pinned) agar hover mendeteksi; keluar = morph balik full pill. Opsi user (default: clock, bukan strip) |
+| **Drag sepanjang tepi atas** (0.2.22+) — pill digeser kiri/kanan, posisi persist restart | E2b (saat window pill terpisah jadi) | Drag via `WM_NCHITTEST` return `HTCAPTION` di body pill; posisi disimpan config; "move to centre" sebagai reset. Tidak untuk E1 (window utama di-morph — drag akan memindah jendela utama penuh) |
+| **Stays on top vs Hide di fullscreen** | E1 (sudah sejalan) | Validasi: gate `SHQueryUserNotificationState` kita = pola yang sama; tambahan: opsi user "tetap di atas" vs "sembunyi" (default sembunyi, sudah diimplementasi) |
+| **Nothing runs while nothing moves** — render hanya saat event | Semua fase pill | Prinsip: heartbeat 2s hanya `SetWindowPos` topmost saat perlu; tanpa timer render per-frame |
+| **Glass (screen-copy in-memory)** | Fase visual lanjut (opsional) | Prioritas rendah; cukup dicatat sebagai opsi tema |
+| **Add-on off-by-default** (download on-demand, switch off = hapus file) | F1 skills (ADR 0006) | Konsep konvergen dengan lifecycle skill draft→promoted→deprecated |
+
+**Tidak diadopsi**: Phone drop / paired phones (perlu service eksternal), AI usage tab (bukan scope), maskot karakter (persona Pitipiwpiw berbeda — Gundukan bukan maskot hewan).
+
+### 6.2c Kontrak E2 — window pill terpisah + Izin Dulu popup
 
 Kontrak fase E2 (belum diimplementasikan; sumber keputusan ADR 0003 §2, ADR 0004 §3.2-3.4):
 

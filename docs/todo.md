@@ -45,6 +45,7 @@ Urutan: F6 dulu (prasyarat semua), lalu F1 → F3 → F2 → F5 → F4. Semua sk
 - [ ] F4 Delegasi sub-agent: star topology, agents-as-tools, definisi deklaratif, satu-file-satu-owner; fan-out/DAG fase lanjutan (specs.md §8.6)
 
 ## Phase E — Antarmuka Proaktif & Personalisasi (ADR 0003, kontrak ADR 0004)
+- [ ] E-vis Pola Oyenza ke Gundukan (kontrak specs.md §6.2b, referensi studio.oyenza.com 2026-12-01): hidden-until-hover idle look (`PILL_STRIP_INVIS`), drag top-edge + persist posisi (masuk E2b saat window pill terpisah), opsi fullscreen "tetap di atas vs sembunyi"
 - [x] E1 Gundukan Mini (2026-11-30): jendela utama morph jadi pill 320x48 top-center — `Gundukan::attach` (style `WS_EX_NOACTIVATE|WS_EX_TOOLWINDOW|WS_EX_TOPMOST`, region SetWindowRgn full/strip-6px, posisi top-center), hit-test thread 100ms edge-detect klik → fokus ulang, heartbeat topmost tiap 2s, gate fullscreen `SHQueryUserNotificationState` di loop Cek Napas. Window pill TERPISAH menyusul di E2. (verifikasi visual pending — prasyarat E2)
 - [x] E2 Izin Dulu popup di gundukan (2026-11-30, komit 16c3df9): popup approval satu-window (morph pill 320×48 ↔ 320×168), tombol `Boleh` / `Jangan` langsung dari pill (ADR 0002 §5 + ADR 0003 §4). Acceptance criteria (kontrak specs.md §6.2a):
   - [x] E2a Restore morf E1: `Gundukan::detach` — undo jendela utama urut region (SetWindowRgn NULL) → style (hapus EX flags) → size/decorations kembali → posisi kembali

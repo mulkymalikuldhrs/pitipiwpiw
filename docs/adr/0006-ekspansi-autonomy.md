@@ -1,7 +1,7 @@
 # ADR 0006 — Ekspansi Autonomy: Self-Skills, Recall, Kompaksi, Delegasi, Self-Modify
 
 Tanggal: 2026-12-01
-Status: Usulan (menunggu keputusan owner)
+Status: Diterima (owner, 2026-12-01)
 Memperpanjang: [ADR 0003](./0003-antarmuka-proaktif-dan-personalisasi.md) (personalisasi on-device), [ADR 0004](./0004-ambil-implementasi-duct-dhaheros.md) (pola pengambilan)
 Riset sumber: 3 jalur paralel 2026-12-01 — (a) gap analysis vendored runtime pin `6c78ba5` (crate-by-crate, bukti path), (b) pola self-writing skills eksternal (Voyager arXiv 2305.16291, Anthropic Agent Skills/skill-creator, agentskills.io spec, claude-learns, Letta MemFS/dreaming, OpenHands microagents→Skills, ACE arXiv 2510.04618, AWM arXiv 2409.07429, OWASP AST05), (c) pola delegation/recall/compaction/self-modify (OpenAI Agents handoff, Claude agent-teams worktree/mailbox, Letta memory blocks + archival + hierarki, Claude memory tool + compaction threshold/strategic, OpenHands Condenser, JetBrains masking arXiv 2508.21433, CoALA arXiv 2309.02427, Letta persona self-edit, strands-coder, self.md risk matrix, compositional drift arXiv 2604.14717, decision ledger, Meta Rule of Two). Detail tabel di `docs/runbooks/brief-autonomy-expansion.md` + transkrip riset.
 

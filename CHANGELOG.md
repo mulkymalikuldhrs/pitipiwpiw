@@ -73,3 +73,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/); versi seman
 - specs.md v1.2: section 8 Autonomy Contracts (F1-F6) + acceptance criteria per fase.
 - todo.md: Phase F baru (urutan F6 → F1 → F3 → F2 → F5 → F4).
 - Tidak ada kode — kontrak dulu, konsisten aturan proyek.
+
+## 2026-12-01 — ADR 0006 diterima + referensi Oyenza
+- ADR 0006 (ekspansi autonomy F1-F6): status Usulan → **Diterima** (owner). Build strategy Phase F: CI-only sampai disk lega (konsisten keputusan D5-D7).
+- specs.md §6.2b baru: kontrak E-visual pola Oyenza (hidden-until-hover `PILL_STRIP_INVIS`, drag top-edge + persist, fullscreen stay/hide) — referensi studio.oyenza.com, native Rust MIT.
+- todo.md: item E-vis (Pola Oyenza) ditambahkan di Phase E; F6 = fase pertama Phase F.
