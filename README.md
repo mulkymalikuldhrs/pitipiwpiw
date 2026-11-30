@@ -56,7 +56,8 @@ Integrasi murni lewat REST lokal + loopback fail-closed. Keputusan arsitektur: [
 Prasyarat: Windows 10 1809+ (WebView2), Rust 1.96.0 (pin otomatis via `rust-toolchain.toml`), disk bebas ≥ 1.5 GB.
 
 ```powershell
-git clone https://codeberg.org/mulkymalikuldhr/pitipiwpiw.git
+git clone https://github.com/mulkymalikuldhrs/pitipiwpiw.git  # GitHub mirror
+git clone https://codeberg.org/mulkymalikuldhr/pitipiwpiw.git  # Codeberg (source)
 cd pitipiwpiw\app
 
 # Cargo butuh target dir terpisah (repo berisi runtime/ sebagai workspace lain)
