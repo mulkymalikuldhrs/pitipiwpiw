@@ -132,6 +132,48 @@ pub fn set_pill_visible(hwnd: isize, visible: bool) {
 #[cfg(not(windows))]
 pub fn set_pill_visible(_hwnd: isize, _visible: bool) {}
 
+/// Morph popup (kontrak E2 langkah 6): region pill 320×48 → 320×168 saat
+/// popup Izin Dulu terbuka, kembali 48 saat tutup. Region bukan ukuran —
+/// window tidak resize, cuma clip area terlihat.
+#[cfg(windows)]
+pub fn set_pill_morph(hwnd: isize, popup_buka: bool) {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::Graphics::Gdi::{CreateRoundRectRgn, SetWindowRgn};
+
+    const POPUP_H: i32 = 168;
+    let h = if popup_buka { POPUP_H } else { PILL_H };
+    let radius = 24;
+    unsafe {
+        let hrgn = CreateRoundRectRgn(0, 0, PILL_W, h, radius, radius);
+        SetWindowRgn(HWND(hwnd as *mut _), hrgn, windows::Win32::Foundation::TRUE);
+    }
+}
+
+#[cfg(not(windows))]
+pub fn set_pill_morph(_hwnd: isize, _popup_buka: bool) {}
+
+/// E2d (kontrak specs.md §6.2a): pill hanya hidup saat jendela utama
+/// minimized; begitu main visible, pill disembunyikan (region strip 6px).
+/// Poll 500ms dari main.rs di thread ringan; region sengaja tidak
+/// memengaruhi AtomicBool visible — gate hit-test tetap milik GundukanState.
+#[cfg(windows)]
+pub fn sync_pill_dengan_main(pill_hwnd: isize) {
+    // Morph E1: pill == jendela utama, jadi cek IsIconic langsung.
+    let seharusnya = is_main_minimized(pill_hwnd);
+    set_pill_visible(pill_hwnd, seharusnya);
+}
+
+/// Cek IsIconic pada window (morph E1: pill == main window).
+#[cfg(windows)]
+fn is_main_minimized(hwnd: isize) -> bool {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::UI::WindowsAndMessaging::IsIconic;
+    unsafe { IsIconic(HWND(hwnd as *mut _)).as_bool() }
+}
+
+#[cfg(not(windows))]
+pub fn sync_pill_dengan_main(_pill_hwnd: isize) {}
+
 /// Gate tampilan: jangan ganggu saat user presentasi / game fullscreen d3d.
 /// Error query = anggap boleh tampil; gagal query bukan alasan pill hilang.
 #[cfg(windows)]
@@ -257,9 +299,58 @@ impl Gundukan {
     pub fn attach(
         _window: &dioxus::desktop::tao::window::Window,
         _on_click: Sender<()>,
-    ) -> std::sync::Arc<GundukanState> {
+    ) -> std::sync::Arc<GundukanStateStub> {
         std::sync::Arc::new(GundukanStateStub)
     }
+
+    /// Pulihkan jendela utama dari morf pill (kontrak specs.md §6.2a).
+    /// Urutan wajib: region dulu (SetWindowRgn NULL), lalu style EX, lalu
+    /// decorations + ukuran, terakhir posisi — kebalikan persis `attach`.
+    #[cfg(windows)]
+    pub fn detach(window: &dioxus::desktop::tao::window::Window) {
+        use dioxus::desktop::tao::dpi::{LogicalPosition, LogicalSize};
+
+        if let Some(hwnd) = hwnd_of(window) {
+            // 1. Region: hapus clip, area penuh kembali.
+            unsafe {
+                use windows::Win32::Foundation::HWND;
+                use windows::Win32::Graphics::Gdi::SetWindowRgn;
+                SetWindowRgn(
+                    HWND(hwnd as *mut _),
+                    windows::Win32::Graphics::Gdi::HRGN::default(),
+                    windows::Win32::Foundation::TRUE,
+                );
+            }
+            // 2. Style: hapus EX flags pill (baca-modif-tulis, bukan overwrite).
+            unsafe {
+                use windows::Win32::Foundation::HWND;
+                use windows::Win32::UI::WindowsAndMessaging::{
+                    GWL_EXSTYLE, GetWindowLongPtrW, SetWindowLongPtrW, WS_EX_NOACTIVATE,
+                    WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
+                };
+                let h = HWND(hwnd as *mut _);
+                let style = GetWindowLongPtrW(h, GWL_EXSTYLE);
+                SetWindowLongPtrW(
+                    h,
+                    GWL_EXSTYLE,
+                    style
+                        & !(WS_EX_NOACTIVATE.0 as isize)
+                        & !(WS_EX_TOOLWINDOW.0 as isize)
+                        & !(WS_EX_TOPMOST.0 as isize),
+                );
+            }
+            window.set_always_on_top(false);
+        }
+        // 3. Decorations + ukuran default app (design.md §4: 815x77 logis).
+        window.set_resizable(true);
+        window.set_decorations(true);
+        window.set_inner_size(LogicalSize::new(815.0, 77.0));
+        // 4. Posisi normal kembali.
+        window.set_outer_position(LogicalPosition::new(480.0, 0.0));
+    }
+
+    #[cfg(not(windows))]
+    pub fn detach(_window: &dioxus::desktop::tao::window::Window) {}
 }
 
 #[cfg(not(windows))]

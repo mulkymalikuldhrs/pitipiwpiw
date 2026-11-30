@@ -42,6 +42,64 @@ pub struct AgentsResponse {
     pub agents: Vec<Agent>,
 }
 
+/// Error keputusan approval (kontrak specs.md §6.2a). 409 bukan error
+/// mentah — dipetakan ke persona, bukan teks HTTP.
+#[derive(Debug, Clone, PartialEq)]
+pub enum DecisionError {
+    SudahDiputuskan, // 409, approval sudah decided
+    TempoHabis,      // 409, expires_at lewat
+    Lain(String),    // 409 lainnya / body tak dikenal
+}
+
+impl DecisionError {
+    /// Pesan persona untuk popup (design.md §5.7 state error).
+    pub fn pesan(&self) -> String {
+        match self {
+            Self::SudahDiputuskan => "izin ini sudah diputuskan".to_string(),
+            Self::TempoHabis => "tempohnya habis".to_string(),
+            Self::Lain(msg) => format!("pintu menolak dengan wajah aneh: {msg}"),
+        }
+    }
+}
+
+impl From<reqwest::Error> for DecisionError {
+    fn from(e: reqwest::Error) -> Self {
+        Self::Lain(e.to_string())
+    }
+}
+
+impl From<anyhow::Error> for DecisionError {
+    fn from(e: anyhow::Error) -> Self {
+        Self::Lain(e.to_string())
+    }
+}
+
+/// Parse HTTP 409 + body message → `DecisionError` (kontrak §6.2a).
+/// Tanpa server: unit testable murni dari status + body JSON.
+fn parse_409(body: &str) -> DecisionError {
+    let msg = serde_json::from_str::<serde_json::Value>(body)
+        .ok()
+        .and_then(|v| {
+            v.get("error")
+                .and_then(|e| e.get("message"))
+                .or_else(|| v.get("message"))
+                .and_then(|m| m.as_str().map(str::to_string))
+        })
+        .unwrap_or_default();
+    let lower = msg.to_lowercase();
+    if lower.contains("sudah") || lower.contains("already") || lower.contains("decided") {
+        DecisionError::SudahDiputuskan
+    } else if lower.contains("tempo") || lower.contains("expired") || lower.contains("ttl") {
+        DecisionError::TempoHabis
+    } else {
+        DecisionError::Lain(if msg.is_empty() {
+            body.to_string()
+        } else {
+            msg
+        })
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ScoredEntry {
     pub id: String,
@@ -254,19 +312,26 @@ impl KandangClient {
         Ok(resp.json().await?)
     }
 
-    /// Tombol `Boleh` (ADR 0002 §5). 409 = bukan pending → caller tampilkan
-    /// "sudah diputuskan/tempo habis", bukan error mentah.
-    pub async fn approve(&self, id: &str) -> Result<serde_json::Value> {
+    /// Tombol `Boleh` (ADR 0002 §5). 409 → `DecisionError` persona,
+    /// bukan error mentah (kontrak specs.md §6.2a).
+    pub async fn approve(&self, id: &str) -> std::result::Result<(), DecisionError> {
         let path = format!("/api/approvals/{id}/approve");
         let resp = self.req(reqwest::Method::POST, &path)?.send().await?;
-        if !resp.status().is_success() {
-            anyhow::bail!("POST approvals/{id}/approve -> HTTP {}", resp.status());
+        if resp.status() == reqwest::StatusCode::CONFLICT {
+            let body = resp.text().await.unwrap_or_default();
+            return Err(parse_409(&body));
         }
-        Ok(resp.json().await?)
+        if !resp.status().is_success() {
+            return Err(DecisionError::Lain(format!(
+                "POST approvals/{id}/approve -> HTTP {}",
+                resp.status()
+            )));
+        }
+        Ok(())
     }
 
     /// Tombol `Jangan` dengan reason singkat dari pilihan user.
-    pub async fn deny(&self, id: &str, reason: &str) -> Result<serde_json::Value> {
+    pub async fn deny(&self, id: &str, reason: &str) -> std::result::Result<(), DecisionError> {
         let path = format!("/api/approvals/{id}/deny");
         let body = serde_json::json!({ "reason": reason });
         let resp = self
@@ -274,10 +339,17 @@ impl KandangClient {
             .json(&body)
             .send()
             .await?;
-        if !resp.status().is_success() {
-            anyhow::bail!("POST approvals/{id}/deny -> HTTP {}", resp.status());
+        if resp.status() == reqwest::StatusCode::CONFLICT {
+            let body = resp.text().await.unwrap_or_default();
+            return Err(parse_409(&body));
         }
-        Ok(resp.json().await?)
+        if !resp.status().is_success() {
+            return Err(DecisionError::Lain(format!(
+                "POST approvals/{id}/deny -> HTTP {}",
+                resp.status()
+            )));
+        }
+        Ok(())
     }
 }
 
@@ -314,5 +386,39 @@ mod tests {
         // Kalau ini berubah tanpa ADR baru, audit server jadi kabur.
         assert_eq!(ACTOR_HEADER, "x-duct-actor");
         assert_eq!(ACTOR_OWNER, "human:owner");
+    }
+
+    #[test]
+    fn parse_409_petakan_persona() {
+        // Kontrak specs.md §6.2a: 409 + body → persona, tanpa server.
+        assert_eq!(
+            parse_409(r#"{"error":{"code":"CONFLICT","message":"approval already decided"}}"#),
+            DecisionError::SudahDiputuskan
+        );
+        assert_eq!(
+            parse_409(r#"{"message":"izin ini sudah diputuskan"}"#),
+            DecisionError::SudahDiputuskan
+        );
+        assert_eq!(
+            parse_409(r#"{"error":{"message":"expires_at lewat, tempo habis"}}"#),
+            DecisionError::TempoHabis
+        );
+        assert_eq!(
+            parse_409(r#"{"message":"course changed mid-flight"}"#),
+            DecisionError::Lain("course changed mid-flight".into())
+        );
+        assert_eq!(
+            parse_409("body bukan json"),
+            DecisionError::Lain("body bukan json".into())
+        );
+    }
+
+    #[test]
+    fn pesan_persona_tanpa_teks_http() {
+        assert_eq!(
+            DecisionError::SudahDiputuskan.pesan(),
+            "izin ini sudah diputuskan"
+        );
+        assert_eq!(DecisionError::TempoHabis.pesan(), "tempohnya habis");
     }
 }

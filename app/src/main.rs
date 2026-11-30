@@ -1,17 +1,116 @@
 //! PITIPIWPIW — jendela utama. Dioxus 0.7.5 desktop.
 //! Arsitektur: docs/architecture.md — UI bicara REST saja, tidak pernah memeluk inti.
+//!
+//! Fase E2 (kontrak specs.md §6.2a): popup Izin Dulu satu-window — dirender
+//! di dalam window pill yang sama (morph 320×48 → 320×168 via SetWindowRgn).
+//! TIDAK ADA new_window / VirtualDom kedua / launch kedua.
 
 mod gateway;
 mod overlay;
 mod theme;
 
 use dioxus::prelude::*;
-use gateway::GatewayClient;
+use gateway::{GatewayClient, KandangClient};
 use theme::{DARK_WARM_MONO, base_style};
 
 fn main() {
     tracing_subscriber::fmt().init();
     launch(App);
+}
+
+/// Fase siklus pill (kontrak specs.md §6.2a). Pemegang kebenaran = signal
+/// Dioxus di komponen pill — BUKAN GundukanState FFI.
+#[derive(Debug, Clone, PartialEq, Default)]
+enum GundukanFase {
+    #[default]
+    Idle,
+    Working,
+    Waiting,
+    Done,
+    Error,
+}
+
+/// Satu approval pending dari Kandang (kontrak design.md §5.7 / specs §3.7).
+#[derive(Debug, Clone, PartialEq)]
+struct Approval {
+    id: String,
+    target: String,
+    action: String,
+    hash: String, // 8 char pertama params_hash — bukan "izinkan semuanya"
+    expires_at: String,
+}
+
+impl Approval {
+    fn from_json(v: &serde_json::Value) -> Option<Self> {
+        let s = |k: &str| {
+            v.get(k)
+                .and_then(|x| x.as_str())
+                .unwrap_or_default()
+                .to_string()
+        };
+        Some(Self {
+            id: s("id"),
+            target: s("target"),
+            action: s("action"),
+            hash: s("params_hash").chars().take(8).collect(),
+            expires_at: s("expires_at"),
+        })
+    }
+}
+
+/// Komponen ApprovalPopup (design.md §5.7): target + action + hash 8-char,
+/// tempo ringkas, tombol Boleh (primary) / Jangan (secondary). Tanpa emoji,
+/// tanpa gradient, motion = feedback saja.
+#[component]
+fn ApprovalPopup(approval: Approval, mut on_decide: Signal<Option<bool>>) -> Element {
+    let t = DARK_WARM_MONO;
+    // None = belum dikirim; Some(true) = Boleh; Some(false) = Jangan.
+    let kirim = on_decide();
+    let loading = kirim.is_some();
+    let boleh_style = format!(
+        "background:{};color:{};border:none;border-radius:6px;padding:8px 16px;font-weight:600;cursor:pointer;flex:1;opacity:{};",
+        t.accent,
+        t.bg,
+        if loading { "0.4" } else { "1" }
+    );
+    let jangan_style = format!(
+        "background:transparent;color:{};border:1px solid {};border-radius:6px;padding:8px 16px;cursor:pointer;flex:1;opacity:{};",
+        t.fg,
+        t.border,
+        if loading { "0.4" } else { "1" }
+    );
+    rsx! {
+        div {
+            style: "background:{t.surface};border:1px solid {t.border};border-radius:8px;padding:12px 14px;display:flex;flex-direction:column;gap:4px;",
+            div { style: "font-size:12px;color:{t.muted};text-transform:uppercase;letter-spacing:1px;", "IZIN DULU" }
+            div {
+                style: "font-size:14px;font-weight:600;color:{t.fg};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;",
+                "{approval.target}"
+            }
+            div { style: "font-size:12px;color:{t.fg};", "aksi: {approval.action}" }
+            div {
+                style: "font-size:12px;color:{t.muted};font-family:ui-monospace,monospace;",
+                "hash: {approval.hash} · tempo: {approval.expires_at}"
+            }
+            div { style: "display:flex;gap:8px;margin-top:6px;",
+                button {
+                    style: "{boleh_style}",
+                    disabled: loading,
+                    onclick: move |_| on_decide.set(Some(true)),
+                    "Boleh"
+                }
+                button {
+                    style: "{jangan_style}",
+                    disabled: loading,
+                    onclick: move |_| on_decide.set(Some(false)),
+                    "Jangan"
+                }
+            }
+            if loading {
+                div { style: "font-size:12px;color:{t.muted};", "mengirim keputusan…" }
+            }
+        }
+    }
 }
 
 #[component]
@@ -20,26 +119,45 @@ fn App() -> Element {
     let mut health = use_signal(|| "matahun terpejam…".to_string());
     let mut status_color = use_signal(|| t.muted);
 
-    // E1: jendela utama morph jadi Gundukan (pill top-center). Klik pill
-    // dari thread hit-test diterima di sini; E2: window pill terpisah.
+    // E2g: fase pill — pemegang kebenaran signal Dioxus.
+    let mut fase = use_signal(GundukanFase::default);
+    // Approval pending dari Kandang (E2e mengisi; None = tidak ada).
+    let mut approval = use_signal(|| None::<Approval>);
+    // Keputusan yang dikirim (None = idle; Some(true/false) = loading).
+    let mut keputusan = use_signal(|| None::<bool>);
+    // Pesan error persona 2 detik (design.md §5.7) sebelum balik Idle.
+    let mut pesan_error = use_signal(|| None::<String>);
+
+    // E1: jendela utama morph jadi Gundukan (pill top-center). E2: popup
+    // dirender di window yang sama — morph region 320×48 ↔ 320×168.
     let mut gundukan = use_signal(|| None::<std::sync::Arc<overlay::GundukanState>>);
     let window = dioxus::desktop::use_window();
     use_hook(move || {
         let (tx, rx) = std::sync::mpsc::channel::<()>();
-        // Clicks dikonsumsi di thread polos: tao Window (Arc) Send — set_focus
-        // aman lintas thread. Window pill selalu visible; klik = fokus ulang
-        // (E2: restore penuh via set_minimized(false) + set_focus, lihat
-        // specs.md §6.2a — set_focus saja tidak un-minimize).
+        // Kontrak specs.md §6.2a: klik pill = set_minimized(false) LALU
+        // set_focus() — set_focus saja tidak un-minimize.
         let main_window = window.window.clone();
         std::thread::spawn(move || {
             while rx.recv().is_ok() {
-                // SetWindowRgn hidden strip tetap kena hit-test; gate visible
-                // di GundukanState mencegah klik hantu. Cukup fokuskan.
+                main_window.set_minimized(false);
                 main_window.set_focus();
             }
         });
         let state = overlay::Gundukan::attach(&window.window, tx);
         gundukan.set(Some(state));
+    });
+
+    // Morph popup (kontrak langkah 6): pill 320×48 → 320×168 saat popup
+    // muncul; kembali 48 saat popup tutup. Region bukan ukuran — window
+    // tidak resize, cuma clip area terlihat.
+    use_effect(move || {
+        let buka = fase() == GundukanFase::Waiting && approval().is_some();
+        if let Some(g) = gundukan() {
+            let hwnd = g.hwnd();
+            std::thread::spawn(move || {
+                overlay::set_pill_morph(hwnd, buka);
+            });
+        }
     });
 
     // Cek Napas: ping Pintu Pipipiw tiap 5 detik; URL pindah ke config saat tab konfigurasi.
@@ -75,6 +193,115 @@ fn App() -> Element {
         }
     });
 
+    // E2e: loop polling approval TERPISAH dari Cek Napas — kegagalan
+    // Kandang tidak boleh merusak indikator napas Pintu Pipipiw.
+    // Tanpa token = status "kandang terkunci", tanpa panic (ADR 0002 §3.2).
+    let mut kandang_status = use_signal(String::new);
+    use_coroutine(move |_: UnboundedReceiver<()>| async move {
+        loop {
+            tokio::time::sleep(std::time::Duration::from_secs(5)).await;
+            let Some(token) = std::env::var("KANDANG_HUB_TOKEN")
+                .ok()
+                .filter(|s| !s.is_empty())
+            else {
+                kandang_status.set("kandang terkunci".to_string());
+                continue;
+            };
+            let _ = token;
+            let client = KandangClient::new("http://127.0.0.1:7420");
+            match client.approvals_pending().await {
+                Ok(v) => {
+                    kandang_status.set(String::new());
+                    // Endpoint mengembalikan daftar approval pending.
+                    let list = match v {
+                        serde_json::Value::Array(a) => a,
+                        serde_json::Value::Object(_) => v
+                            .get("approvals")
+                            .and_then(|x| x.as_array())
+                            .cloned()
+                            .unwrap_or_default(),
+                        _ => Vec::new(),
+                    };
+                    approval.set(list.first().and_then(Approval::from_json));
+                    if approval().is_some() && fase() != GundukanFase::Error {
+                        fase.set(GundukanFase::Waiting);
+                    }
+                }
+                Err(_) => {
+                    kandang_status.set("kandang terkunci".to_string());
+                }
+            }
+        }
+    });
+
+    // E2g: keputusan dikirim saat user menekan tombol; hasil error → pesan
+    // persona 2 detik → Idle (design.md §5.7).
+    use_coroutine(move |_: UnboundedReceiver<()>| async move {
+        let mut slot: Option<Approval> = None;
+        let mut isi: Option<bool> = None;
+        loop {
+            tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+            if isi.is_none() {
+                isi = keputusan();
+                if isi.is_some() {
+                    slot = approval();
+                    fase.set(GundukanFase::Working);
+                }
+                continue;
+            }
+            // Keputusan sudah terkirim: proses sekali, lalu tunggu selesai.
+            let (Some(a), Some(boleh)) = (slot.clone(), isi) else {
+                isi = None;
+                continue;
+            };
+            let client = KandangClient::new("http://127.0.0.1:7420");
+            let hasil = if boleh {
+                client.approve(&a.id).await
+            } else {
+                client.deny(&a.id, "pemilik menolak lewat pill").await
+            };
+            match hasil {
+                Ok(()) => {
+                    fase.set(GundukanFase::Done);
+                    approval.set(None);
+                    keputusan.set(None);
+                    isi = None;
+                    slot = None;
+                    // Done singkat, balik Idle.
+                    tokio::time::sleep(std::time::Duration::from_millis(800)).await;
+                    fase.set(GundukanFase::Idle);
+                }
+                Err(e) => {
+                    // Persona 2 detik → Idle (design.md §5.7).
+                    fase.set(GundukanFase::Error);
+                    pesan_error.set(Some(e.pesan()));
+                    tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+                    pesan_error.set(None);
+                    approval.set(None);
+                    keputusan.set(None);
+                    isi = None;
+                    slot = None;
+                    fase.set(GundukanFase::Idle);
+                }
+            }
+        }
+    });
+
+    // E2d: pill hilang saat jendela utama visible (ADR 0003 baris 37).
+    // Poll 500ms IsWindowVisible di thread ringan, panggil set_pill_visible.
+    use_hook(move || {
+        let Some(g) = gundukan.peek().cloned() else {
+            return;
+        };
+        std::thread::spawn(move || {
+            loop {
+                std::thread::sleep(std::time::Duration::from_millis(500));
+                overlay::sync_pill_dengan_main(g.hwnd());
+            }
+        });
+    });
+
+    let buka_popup = fase() == GundukanFase::Waiting && approval().is_some();
     rsx! {
         div {
             style: "{base_style(&t)}",
@@ -86,6 +313,9 @@ fn App() -> Element {
                     "aria-label": "napas pintu"
                 }
                 span { style: "color:{t.muted};font-size:12px;", "{health}" }
+                if !kandang_status().is_empty() {
+                    span { style: "color:{t.muted};font-size:12px;", "· {kandang_status}" }
+                }
             }
             p { style: "color:{t.muted};font-size:12px;", "si inti tidur di luar; jendela ini cuma mengintip lewat pintu." }
             button {
@@ -94,6 +324,20 @@ fn App() -> Element {
                     // Mode Tempel butuh window handle; aktif saat window terekspos ke component.
                 },
                 "Mode Tempel"
+            }
+            // E2g: popup dirender DI DALAM window pill (satu-window).
+            if buka_popup {
+                if let Some(a) = approval() {
+                    ApprovalPopup {
+                        approval: a,
+                        on_decide: keputusan,
+                    }
+                }
+            } else if let Some(p) = pesan_error() {
+                div {
+                    style: "font-size:12px;color:{t.error};border:1px solid {t.error};border-radius:8px;padding:8px 14px;margin-top:8px;",
+                    "{p}"
+                }
             }
         }
     }
