@@ -83,3 +83,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/); versi seman
 - overlay.rs: `IdleMode::{Clock, StripInvis}` (default Clock), `RegionMode::Invis` strip 2px, thread `spawn_hover` poll 150ms (masuk → full pill, keluar → strip invis). Gate fullscreen; popup Waiting aman.
 - `set_pill_visible(hwnd, visible, mode)` + `sync_pill_dengan_main(hwnd, mode)` mode-aware: Cek Napas/fullscreen tidak menimpa strip invis dengan Peek.
 - Gates: check, clippy -D warnings, test 5/5, fmt PASS. Catatan disk: dx-target dihapus sementara (C: penuh 100% saat test pertama); registry src cargo dibersihkan.
+- Tambahan: `GundukanState::set_idle_mode(mode)` publik — UI/konfigurasi bisa memilih Clock↔StripInvis; region instan mengikuti mode saat pill tersembunyi.

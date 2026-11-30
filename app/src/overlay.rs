@@ -95,6 +95,23 @@ impl GundukanState {
         self.idle_mode.load()
     }
 
+    /// E-vis: pilih mode idle dari UI/konfigurasi (loop kontrak→implementasi
+    /// tertutup: attach → set_idle_mode(StripInvis) → hover thread aktif).
+    pub fn set_idle_mode(&self, mode: IdleMode) {
+        self.idle_mode.store(mode);
+        // Region instan mengikuti mode: Clock sembunyi = Peek 6px,
+        // StripInvis sembunyi = Invis 2px. Visible state tidak berubah.
+        if !self.is_visible() {
+            let region = match mode {
+                IdleMode::Clock => RegionMode::Peek,
+                IdleMode::StripInvis => RegionMode::Invis,
+            };
+            unsafe {
+                set_pill_region3(self.hwnd, region);
+            }
+        }
+    }
+
     /// Tampilkan atau sembunyikan pill. Mode Clock: sembunyi = menyembul
     /// 6px (pola Alice E1). Mode StripInvis (E-vis): sembunyi = strip 2px
     /// tak terlihat — hover thread pegang kebangkitan penuh, sini pegang
@@ -534,6 +551,7 @@ impl GundukanStateStub {
     pub fn idle_mode(&self) -> IdleMode {
         self.idle_mode.load()
     }
+    pub fn set_idle_mode(&self, _mode: IdleMode) {}
     fn idle(&self) -> IdleMode {
         self.idle_mode.load()
     }
