@@ -1,50 +1,88 @@
 # PITIPIWPIW
 
-Jendela desktop untuk Pipipiw Core — meong kecil yang nempel di layar, bersemangat jam 3 pagi, dan kadang benar.
+> Meong kecil yang nempel di layar. Bersemangat jam 3 pagi. Kadang benar.
 
-**Status**: v0.1.0 — foundation selesai, Phase D (code skeletons) berjalan. Lihat [docs/_index.md](docs/_index.md).
+**PITIPIWPIW** adalah jendela desktop untuk mesin agent personal — dibangun sebagai antarmuka human-in-the-loop: agent yang bekerja di latar tetap *terjangkau* lewat pill "Gundukan", dan setiap aksi berisiko berhenti sampai manusia menekan tombol.
 
----
+**Status**: v0.1.0 — foundation + E1 selesai (Gundukan pill live). Lihat [docs/_index.md](docs/_index.md).
 
-## Apa Ini
+## Kenapa Ada
 
-- **Pipipiw Core** ("si inti"): mesin agent — memori, SOP graph, tool loop, provider. Checkout upstream di `runtime/`, pin v0.9.0 (tag `6c78ba5`).
-- **Jendela utama** (folder `app/`): desktop app Windows (WebView2 via wry) — gateway client, dashboard Cek Napas, overlay.
-- Integrasi murni lewat **Pintu Pipipiw** REST (`127.0.0.1:42617`). Tidak ada IPC, tidak ada dependency crate inti langsung. Keputusan: [docs/adr/0002](docs/adr/0002-pitipiwpiw-identity-integration.md).
+Mesin agent yang bekerja sendirian itu menakutkan: tidak terlihat, tidak bisa dihentikan, dan diam-diam memutuskan. PITIPIWPIW membalik kontraknya:
 
-## Fitur Jendela
+1. **Agent tetap terjangkau** — pill 320×48 top-center (Gundukan) selalu hidup; jendela penuh dipanggil hanya saat dibutuhkan.
+2. **Aksi berisiko butuh izin** — approval flow *Izin Dulu*: agent berhenti, pill menampilkan apa yang mau dia lakukan (target + action + hash), manusia memutuskan `Boleh` / `Jangan`.
+3. **Fail-closed** — klien menolak mengirim ke origin non-loopback sebelum server sempat menolak; token hanya lewat env, tidak pernah di file.
 
-| Mode | Arti |
-|------|------|
-| **Mode Tempel** | Overlay yang nempel di semua jendela, selalu paling atas |
-| **Mode Tembus** | Klik lolos ke aplikasi di bawah overlay |
-| **Izin Dulu** | Aksi berisiko berhenti sampai manusia pencet tombol "Boleh" / "Jangan" |
+## Arsitektur
+
+```
+┌─────────────────┐   REST :42617   ┌──────────────────┐
+│  app/ (Rust,    │ ───────────────►│  Pintu Pipipiw    │
+│  Dioxus+wry)    │                 │  (gateway inti)   │
+│  Gundukan pill  │                 └──────────────────┘
+└───────┬─────────┘
+        │ Bearer + x-duct-actor, REST :7420
+        ▼
+┌─────────────────────────────┐
+│  Kandang (control plane)    │  approval queue, Aturan Main,
+│  /api/approvals + /api/status│  jadwal, Buku Harian
+└─────────────────────────────┘
+```
+
+| Komponen | Peran |
+|----------|-------|
+| **Pipipiw Core** ("si inti") | Mesin agent: memori, SOP graph, tool loop, provider |
+| **Pintu Pipipiw** | Gateway REST `127.0.0.1:42617` — satu-satunya pintu ke inti |
+| **Kandang** | Control plane `127.0.0.1:7420` — approval, policy, jadwal |
+| **Pipa** | Hub konektor A2A/MCP (:3000) — relay, bukan jalur approval |
+| **app/** | Desktop app Windows (WebView2 via wry) — Gundukan, dashboard, Izin Dulu |
+
+Integrasi murni lewat REST lokal + loopback fail-closed. Keputusan arsitektur: [docs/adr/0002](docs/adr/0002-pitipiwpiw-identity-integration.md).
+
+## Fitur
+
+| Fitur | Status | Arti |
+|-------|--------|------|
+| **Gundukan** | ✅ E1 | Pill 320×48 top-center, selalu-hidup; klik → fokus jendela utama; menyembul 6px saat tersembunyi; diam saat fullscreen |
+| **Izin Dulu** | 🚧 E2 | Popup approval di pill: `Boleh` / `Jangan` → Kandang; 409 ditangani mulus |
+| **Denyut** | 📋 E3 | Sinyal preferensi on-device (klik/dismiss/stop-asking) |
+| **Smart alarm** | 📋 E4 | Personalisasi dengan eval/self-learning |
+| **Wawasan** | 📋 E5 | Ringkasan harian agent |
+| **Mode Tempel / Tembus** | 📋 | Overlay always-on-top / click-through |
+
+## Quick Start
+
+Prasyarat: Windows 10 1809+ (WebView2), Rust 1.96.0 (pin otomatis via `rust-toolchain.toml`), disk bebas ≥ 1.5 GB.
+
+```powershell
+git clone https://codeberg.org/mulkymalikuldhr/pitipiwpiw.git
+cd pitipiwpiw\app
+
+# Cargo butuh target dir terpisah (repo berisi runtime/ sebagai workspace lain)
+$env:CARGO_TARGET_DIR = "$PWD\dx-target"
+cargo run -p pitipiwpiw-app
+```
+
+App jalan tanpa inti: Cek Napas menampilkan "pintu tak terjangkau" — itu normal; Gundukan tetap hidup.
+
+### Variabel lingkungan
+
+| Variabel | Untuk |
+|----------|-------|
+| `KANDANG_HUB_TOKEN` | Bearer token Kandang (approval, E2+) |
+| Provider API key | via env saja — lihat [runbook deploy](docs/runbooks/deploy-windows.md) |
+
+Token tidak pernah masuk file, tidak pernah dikommit.
 
 ## Struktur
 
 ```
-Pitipiwpiw/
-├── app/        # jendela utama (workspace member)
-├── runtime/    # Pipipiw Core v0.9.0 sparse checkout (workspace terpisah)
-└── docs/       # dokumen inti (Bahasa Indonesia) — source of truth
+pitipiwpiw/
+├── app/        # jendela desktop (workspace member): main.rs, overlay.rs, gateway.rs
+├── runtime/    # Pipipiw Core checkout upstream (workspace terpisah, gitignored)
+└── docs/       # 19 dokumen Bahasa Indonesia — source of truth
 ```
-
-## Quick Start
-
-Prasyarat: Windows 10 1809+ (WebView2), Rust 1.96.0 (auto via `rust-toolchain.toml`), disk bebas ≥ 1.5 GB.
-
-```powershell
-# Build jendela utama
-cd C:\Users\Hi\Pitipiwpiw\app
-$env:CARGO_TARGET_DIR = "C:\Users\Hi\Pitipiwpiw\app\dx-target"
-cargo build --release
-
-# Cek crate si inti (workspace terpisah)
-cd C:\Users\Hi\Pitipiwpiw\runtime
-cargo check
-```
-
-Detail deploy: [docs/runbooks/deploy-windows.md](docs/runbooks/deploy-windows.md).
 
 ## Dokumentasi
 
@@ -52,19 +90,27 @@ Index lengkap: [docs/_index.md](docs/_index.md)
 
 | Topik | Dokumen |
 |-------|---------|
-| Produk | [docs/prd.md](docs/prd.md) |
+| Produk & PRD | [docs/prd.md](docs/prd.md) |
 | Arsitektur | [docs/architecture.md](docs/architecture.md) |
-| Kontrak API | [docs/specs.md](docs/specs.md) |
+| Kontrak API (Pintu + Kandang) | [docs/specs.md](docs/specs.md) |
+| ADR (keputusan) | [docs/adr/](docs/adr/) — 0001..0004 |
 | Design system | [docs/design.md](docs/design.md) |
-| Gates G1-G8 | [docs/criteria.md](docs/criteria.md) |
+| Quality gates G1-G8 | [docs/criteria.md](docs/criteria.md) |
 | Identitas & kosakata | [docs/persona.md](docs/persona.md) |
+| Rencana kerja | [docs/todo.md](docs/todo.md) |
 
-## Konvensi
+## Development
 
-- Bahasa dokumentasi: Indonesia. Kosakata: [docs/persona.md](docs/persona.md) — nama eksternal dilarang di docs/UI.
-- Disk kritis: cek G3 sebelum build; `CARGO_TARGET_DIR` wajib explicit.
-- Quality gates G1-G8 = kontrak (tidak boleh diturunkan diam-diam).
+```powershell
+# Gates (dari app/)
+cargo check -p pitipiwpiw-app
+cargo clippy -p pitipiwpiw-app -- -D warnings
+cargo fmt --all --check
+cargo test -p pitipiwpiw-app   # 3 test kontrak klien
+```
+
+Konvensi: dokumentasi Bahasa Indonesia, kosakata persona di [docs/persona.md](docs/persona.md), quality gates G1-G8 = kontrak yang tidak boleh diturunkan diam-diam. Kode upstream di `runtime/` tidak dimodifikasi.
 
 ## Lisensi
 
-MIT OR Apache-2.0 (dual, mengikuti kode upstream di `runtime/`).
+MIT — [LICENSE](LICENSE). Kode upstream di `runtime/` mengikuti lisensinya sendiri.
