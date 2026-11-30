@@ -7,6 +7,7 @@
 
 mod gateway;
 mod overlay;
+mod prefs;
 mod theme;
 
 use dioxus::prelude::*;
@@ -128,6 +129,10 @@ fn App() -> Element {
     // Pesan error persona 2 detik (design.md §5.7) sebelum balik Idle.
     let mut pesan_error = use_signal(|| None::<String>);
 
+    // E-vis tahap 2: mode idle pill, persist lokal (prefs.rs). Muat sekali
+    // saat attach; toggle user → set_idle_mode + save.
+    let mut mode_idle = use_signal(prefs::GundukanPrefs::load);
+
     // E1: jendela utama morph jadi Gundukan (pill top-center). E2: popup
     // dirender di window yang sama — morph region 320×48 ↔ 320×168.
     let mut gundukan = use_signal(|| None::<std::sync::Arc<overlay::GundukanState>>);
@@ -144,6 +149,8 @@ fn App() -> Element {
             }
         });
         let state = overlay::Gundukan::attach(&window.window, tx);
+        // E-vis tahap 2: terapkan mode tersimpan (load di signal mode_idle).
+        state.set_idle_mode(mode_idle.peek().idle_mode());
         gundukan.set(Some(state));
     });
 
@@ -320,6 +327,28 @@ fn App() -> Element {
                 }
             }
             p { style: "color:{t.muted};font-size:12px;", "si inti tidur di luar; jendela ini cuma mengintip lewat pintu." }
+            // E-vis tahap 2: pilih mode idle Gundukan; persist ke disk.
+            {
+                let strip = mode_idle.read().idle_mode() == overlay::IdleMode::StripInvis;
+                rsx! {
+                    label {
+                        style: "display:flex;align-items:center;gap:8px;font-size:12px;color:{t.fg};cursor:pointer;user-select:none;",
+                        input {
+                            r#type: "checkbox",
+                            checked: strip,
+                            onclick: move |_| {
+                                let m = if strip { overlay::IdleMode::Clock } else { overlay::IdleMode::StripInvis };
+                                mode_idle.write().set_idle_mode(m);
+                                mode_idle.peek().save();
+                                if let Some(g) = gundukan() {
+                                    g.set_idle_mode(m);
+                                }
+                            },
+                        }
+                        "gundukan nyamar sampai di-hover"
+                    }
+                }
+            }
             button {
                 style: "background:{t.accent};color:{t.bg};border:none;border-radius:6px;padding:8px 16px;font-weight:600;cursor:pointer;",
                 onclick: move |_| {
