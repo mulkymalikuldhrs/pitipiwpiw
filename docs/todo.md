@@ -29,9 +29,9 @@ Status board hidup. Sinkron dengan docs/criteria.md (gates) dan blueprint.md (fa
 - [x] D2 `app/src/gateway.rs` — typed REST client → Pintu Pipipiw :42617 (specs.md §6.1)
 - [x] D3 `app/src/overlay.rs` — Mode Tempel/Mode Tembus via Win32 FFI (rwh_05; lihat ADR 0003 §2 untuk arah refactor E1)
 - [x] D4 `app/src/theme.rs` — design tokens → design.md §2
-- [ ] D5 `runtime/.../self_rag.rs` + unit test → specs.md §6.4 (internal vendored) — skeleton + 8 test tertulis; **verifikasi build DITUNDA** (disk C: kritis, build workspace butuh ~2.8GB; brief di `docs/runbooks/brief-d57-deferred.md`, backup `d57-skeleton-backup.tar.gz`)
-- [ ] D6 `runtime/.../{fusion,routing_strategy}.rs` → specs.md §6.5 — skeleton + 5+5 test tertulis; **verifikasi build DITUNDA** (sama dengan D5)
-- [ ] D7 `runtime/.../mcp_server.rs` — tetap sebagai endpoint internal Pintu Pipipiw, bukan produk user-facing (ADR 0002 §5) → specs.md §6.6 — skeleton tertulis; **compile check DITUNDA** (sama dengan D5)
+- [ ] D5 `runtime/.../self_rag.rs` + unit test → specs.md §6.4 (internal vendored) — skeleton + 8 test tertulis, **terkomit** di git runtime internal (branch `feat/d5-d7-skeletons`, `e24428c41`); **verifikasi lokal MUSTAHIL** (disk C: <5GB bebas — ENOSPC 3× terbukti termasuk profil diet debug=0); jalur: **CI GitLab Windows runner** atau build manual saat disk ≥5GB (brief: `docs/runbooks/brief-d57-deferred.md`)
+- [ ] D6 `runtime/.../{fusion,routing_strategy}.rs` → specs.md §6.5 — skeleton + 5+5 test tertulis, terkomit sama dengan D5; **verifikasi CI-only**
+- [ ] D7 `runtime/.../mcp_server.rs` — tetap sebagai endpoint internal Pintu Pipipiw, bukan produk user-facing (ADR 0002 §5) → specs.md §6.6 — skeleton tertulis, terkomit sama dengan D5; **compile check CI-only**
 
 ## Phase E — Antarmuka Proaktif & Personalisasi (ADR 0003, kontrak ADR 0004)
 - [x] E1 Gundukan Mini (2026-11-30): jendela utama morph jadi pill 320x48 top-center — `Gundukan::attach` (style `WS_EX_NOACTIVATE|WS_EX_TOOLWINDOW|WS_EX_TOPMOST`, region SetWindowRgn full/strip-6px, posisi top-center), hit-test thread 100ms edge-detect klik → fokus ulang, heartbeat topmost tiap 2s, gate fullscreen `SHQueryUserNotificationState` di loop Cek Napas. Window pill TERPISAH menyusul di E2. (verifikasi visual pending — prasyarat E2)
