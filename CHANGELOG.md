@@ -4,6 +4,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/); versi seman
 
 ## [Unreleased]
 
+### E2 Izin Dulu popup (16c3df9)
+- Popup approval satu-window: morph pill 320×48 ↔ 320×168 (`set_pill_morph`), `ApprovalPopup` (design.md §5.7: IZIN DULU, target, aksi, hash 8-char, tombol Boleh/Jangan)
+- `Gundukan::detach` — undo morf E1 urut: region → EX flags → decorations/size → posisi
+- Klik pill = restore penuh (`set_minimized(false)` + `set_focus`); sinkron visibility pill ⇔ window main (poll 500ms)
+- Coroutine polling Kandang terpisah (5s); tanpa token = "kandang terkunci" (no-panic)
+- `DecisionError{SudahDiputuskan,TempoHabis,Lain}` dari HTTP 409 → pesan persona + unit test
+- `GundukanFase` signal (Idle|Working|Waiting|Done|Error) — bukan FFI
+- Keputusan arsitektur: window pill terpisah DITUNDA (fallback satu-window); risiko popup terikat cycle hidup window utama
+- Gates: check, clippy -D warnings, test 5/5, fmt, run 15s no-panic
+
 ### Kontrak ADR 0002 di klien (ebc4b5a)
 - `GatewayClient` mengirim header aktor `x-duct-actor` pada semua request ke Pintu Pipipiw (:42617)
 - `KandangClient`: autentikasi Bearer + endpoint approvals (`GET /api/status`, `POST /api/approvals/{id}/approve|deny`) + `assert_loopback` (tolak host non-loopback)

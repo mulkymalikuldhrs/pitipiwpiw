@@ -2,6 +2,12 @@
 
 Status board hidup. Sinkron dengan docs/criteria.md (gates) dan blueprint.md (fase). Nama mengikuti docs/persona.md.
 
+## Publikasi (2026-11-30)
+- [x] GitLab: https://gitlab.com/mulkymalikuldhr/pitipiwpiw (public, topics terpasang)
+- [x] Codeberg: https://codeberg.org/mulkymalikuldhr/pitipiwpiw (public, topics terpasang, remote default)
+- [x] GitHub: DILEWATI — keputusan owner; semua 4 PAT mengembalikan 401 (token invalid/expired)
+- [ ] Verifikasi visual E2 (konfirmasi owner — gate disepakati)
+
 ## Phase C — Root Manifests
 - [x] README.md
 - [x] AGENTS.md (copy docs/agents.md)
@@ -23,20 +29,21 @@ Status board hidup. Sinkron dengan docs/criteria.md (gates) dan blueprint.md (fa
 - [x] D2 `app/src/gateway.rs` — typed REST client → Pintu Pipipiw :42617 (specs.md §6.1)
 - [x] D3 `app/src/overlay.rs` — Mode Tempel/Mode Tembus via Win32 FFI (rwh_05; lihat ADR 0003 §2 untuk arah refactor E1)
 - [x] D4 `app/src/theme.rs` — design tokens → design.md §2
-- [ ] D5 `runtime/.../self_rag.rs` + unit test → specs.md §6.4 (internal vendored)
-- [ ] D6 `runtime/.../{fusion,routing_strategy}.rs` → specs.md §6.5
-- [ ] D7 `runtime/.../mcp_server.rs` — tetap sebagai endpoint internal Pintu Pipipiw, bukan produk user-facing (ADR 0002 §5) → specs.md §6.6
+- [ ] D5 `runtime/.../self_rag.rs` + unit test → specs.md §6.4 (internal vendored) — skeleton + 8 test tertulis; **verifikasi build DITUNDA** (disk C: kritis, build workspace butuh ~2.8GB; brief di `docs/runbooks/brief-d57-deferred.md`, backup `d57-skeleton-backup.tar.gz`)
+- [ ] D6 `runtime/.../{fusion,routing_strategy}.rs` → specs.md §6.5 — skeleton + 5+5 test tertulis; **verifikasi build DITUNDA** (sama dengan D5)
+- [ ] D7 `runtime/.../mcp_server.rs` — tetap sebagai endpoint internal Pintu Pipipiw, bukan produk user-facing (ADR 0002 §5) → specs.md §6.6 — skeleton tertulis; **compile check DITUNDA** (sama dengan D5)
 
 ## Phase E — Antarmuka Proaktif & Personalisasi (ADR 0003, kontrak ADR 0004)
 - [x] E1 Gundukan Mini (2026-11-30): jendela utama morph jadi pill 320x48 top-center — `Gundukan::attach` (style `WS_EX_NOACTIVATE|WS_EX_TOOLWINDOW|WS_EX_TOPMOST`, region SetWindowRgn full/strip-6px, posisi top-center), hit-test thread 100ms edge-detect klik → fokus ulang, heartbeat topmost tiap 2s, gate fullscreen `SHQueryUserNotificationState` di loop Cek Napas. Window pill TERPISAH menyusul di E2. (verifikasi visual pending — prasyarat E2)
-- [ ] E2 Izin Dulu popup di gundukan: tombol `Boleh` / `Jangan` langsung dari pill (ADR 0002 §5 + ADR 0003 §4). Acceptance criteria (kontrak specs.md §6.2a):
-  - [ ] E2a Restore morf E1: undo jendela utama urut region (SetWindowRgn NULL) → style (hapus EX flags) → size/decorations kembali → posisi kembali
-  - [ ] E2b Window pill terpisah via `DesktopService::new_window` (satu event loop; tanpa `launch()` kedua / `EventLoop::any_thread`) — window pill dibuat TANPA `WS_EX_NOACTIVATE` saat popup approval terbuka, style dikembalikan saat popup tutup
-  - [ ] E2c Klik pill = restore penuh jendela utama (`set_minimized(false)` + `set_focus`; `set_focus` saja tidak un-minimize)
-  - [ ] E2d Pill hilang saat jendela utama visible (kontrak ADR 0003 baris 37)
-  - [ ] E2e Polling `GET /api/status` Kandang di loop coroutine TERPISAH dari Cek Napas, interval 5 detik (ADR 0004 §3.4)
-  - [ ] E2f Tombol `Boleh`/`Jangan` → `KandangClient::approve/deny`; 409 → `DecisionError` → pesan persona *"izin ini sudah diputuskan"* / *"tempohnya habis"* (bukan error mentah)
-  - [ ] E2g State machine pill `idle|working|waiting|done|error` — pemegang kebenaran = signal Dioxus di komponen pill (bukan GundukanState FFI)
+- [x] E2 Izin Dulu popup di gundukan (2026-11-30, komit 16c3df9): popup approval satu-window (morph pill 320×48 ↔ 320×168), tombol `Boleh` / `Jangan` langsung dari pill (ADR 0002 §5 + ADR 0003 §4). Acceptance criteria (kontrak specs.md §6.2a):
+  - [x] E2a Restore morf E1: `Gundukan::detach` — undo jendela utama urut region (SetWindowRgn NULL) → style (hapus EX flags) → size/decorations kembali → posisi kembali
+  - [ ] E2b Window pill terpisah via `DesktopService::new_window` — DITUNDA: fallback satu-window diputuskan (popup = morph pill di window utama); risiko: popup terikat cycle hidup window utama
+  - [x] E2c Klik pill = restore penuh jendela utama (`set_minimized(false)` + `set_focus`; `set_focus` saja tidak un-minimize)
+  - [x] E2d Sinkron visibility pill ⇔ jendela utama (poll 500ms)
+  - [x] E2e Polling status Kandang di coroutine `use_coroutine` TERPISAH, interval 5 detik; tanpa token = "kandang terkunci" (no-panic) (ADR 0004 §3.4)
+  - [x] E2f Tombol `Boleh`/`Jangan` → `KandangClient::approve/deny`; 409 → `DecisionError{SudahDiputuskan,TempoHabis,Lain}` → pesan persona (bukan error mentah) + unit test parse_409
+  - [x] E2g State machine pill `Idle|Working|Waiting|Done|Error` — pemegang kebenaran = signal Dioxus (bukan GundukanState FFI)
+  - Gates: check, clippy -D warnings, test 5/5, fmt, run 15s no-panic (verifikasi visual pending — konfirmasi owner)
 - [ ] E3 Denyut v0: simpan sinyal klik/dismiss/stop-asking ke tabel preferensi lokal (on-device murni) (ADR 0003 §3)
 - [ ] E4 Smart alarm 3 lapis: quiet hours user → pola statistik jam aktif → gating ringan; epsilon eksplorasi 5%; fullscreen detect `SHQueryUserNotificationState` (ADR 0003 §3.1)
 - [ ] E5 Wawasan (/insight): render pola yang dipelajari + tombol edit/reset (legible & correctable) (ADR 0003 §3.2)
