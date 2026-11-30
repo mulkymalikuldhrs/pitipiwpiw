@@ -32,3 +32,4 @@ Thumbs.db
 # Node (dioxus web assets if any)
 node_modules/
 runtime/
+.audit-pre-e2.md
