@@ -37,7 +37,7 @@ Status board hidup. Sinkron dengan docs/criteria.md (gates) dan blueprint.md (fa
 
 Urutan: F6 dulu (prasyarat semua), lalu F1 → F3 → F2 → F5 → F4. Semua skeleton di runtime vendored; verifikasi build CI-only sampai disk lega (keputusan D5-D7). Brief: `docs/runbooks/brief-autonomy-expansion.md`.
 
-- [ ] F6 Self-eval gate: live mode eval runner + `Verdict{Pass,Fail,Inconclusive}`; agent panggil sebelum klaim selesai (specs.md §8.1)
+- [ ] F6 Self-eval gate: live mode eval runner + `Verdict{Pass,Fail,Inconclusive}`; agent panggil sebelum klaim selesai (specs.md §8.1) — DITUNDA sementara, pivot fokus ke E-vis (Pola Oyenza, keputusan owner 2026-12-01); titik masuk siap: `runtime/crates/zeroclaw-eval/src/runner.rs:24` bail live mode, branch `feat/d5-d7-skeletons`
 - [ ] F1 Self-writing skills: gate 2-eksekusi + evidence quote; delta-only komit; untrusted scope; lifecycle draft→validated→promoted→deprecated (specs.md §8.2)
 - [ ] F3 Kompaksi sadar: masking dulu → threshold soft → LLM summary keep-first/keep-last; invariant preamble+Izin Dulu tak terkompasi; telemetri ke Gundukan (specs.md §8.3)
 - [ ] F2 Memory recall 3 jalur: blok inti in-context / just-in-time read / search sebelum model call; scoping agent_id+run_id (specs.md §8.4)
