@@ -15,6 +15,9 @@ use dioxus::prelude::*;
 use gateway::{GatewayClient, KandangClient};
 use theme::{DARK_WARM_MONO, base_style};
 
+/// Durasi Mode Tembus sebelum pulih sendiri (detik).
+const TEMBUS_DETIK: u64 = 10;
+
 fn main() {
     tracing_subscriber::fmt().init();
     launch(App);
@@ -156,6 +159,10 @@ fn App() -> Element {
     // Mode Tempel: pill selalu di atas (attach menyalakannya). Tombol melepas
     // atau memasang topmost; state UI mengikuti apa yang dipasang.
     let mut topmost = use_signal(|| true);
+    // Mode Tembus: click-through singkat. Window yang menembus mouse tidak
+    // bisa diklik untuk mematikan diri sendiri, jadi durasinya tetap dan
+    // revert otomatis adalah satu-satunya jalan keluar.
+    let mut tembus = use_signal(|| false);
     let window = dioxus::desktop::use_window();
     use_hook(move || {
         let (tx, rx) = std::sync::mpsc::channel::<()>();
@@ -420,6 +427,35 @@ fn App() -> Element {
                     topmost.toggle();
                 },
                 if topmost() { "Lepas Tempel" } else { "Mode Tempel" }
+            }
+            {
+                let aktif = tembus();
+                let label = if aktif {
+                    format!("Tembus aktif · {} dtk", TEMBUS_DETIK)
+                } else {
+                    "Mode Tembus".to_string()
+                };
+                let w = window_tempel.clone();
+                rsx! {
+                    button {
+                        style: "background:transparent;color:{t.fg};border:1px solid {t.border};border-radius:6px;padding:8px 16px;font-weight:600;margin-top:8px;",
+                        disabled: aktif,
+                        onclick: move |_| {
+                            if tembus() {
+                                return;
+                            }
+                            let w = w.clone();
+                            tembus.set(true);
+                            overlay::set_clickthrough(&w.window, true);
+                            spawn(async move {
+                                tokio::time::sleep(std::time::Duration::from_secs(TEMBUS_DETIK)).await;
+                                overlay::set_clickthrough(&w.window, false);
+                                tembus.set(false);
+                            });
+                        },
+                        "{label}"
+                    }
+                }
             }
             // E2g: popup dirender DI DALAM window pill (satu-window).
             if buka_popup {

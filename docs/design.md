@@ -199,6 +199,13 @@ Humor maksimal satu per pesan error, dan hanya untuk error generik — 409 tetap
 
 ---
 
+### 5.8 Mode Tembus (click-through sementara)
+
+Tombol `Mode Tembus` memasang `WS_EX_TRANSPARENT` sehingga klik lolos ke
+jendela di bawahnya. Karena jendela tidak lagi menerima klik, tombolnya tidak
+bisa dimatikan manual: aktif selama 10 detik (`TEMBUS_DETIK`) lalu kembali
+normal otomatis. Label saat aktif `Tembus aktif · 10 dtk`, tombol disabled.
+
 ## 6. Motion (Feedback Saja)
 
 | Trigger | Animasi | Duration |
