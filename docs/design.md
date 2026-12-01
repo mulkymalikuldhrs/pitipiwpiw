@@ -183,7 +183,7 @@ pub struct Approval {
 | `idle` (pending) | layout penuh di atas |
 | `loading` | tombol disabled (opacity 0.4), teks status 12px --muted: *"mengirim keputusan…"* |
 | `success` | popup menutup sendiri; pill kembali ke state sebelumnya |
-| `error` | teks 12px `--error` + border flash `--error` 200ms sekali (design.md §6); tombol kembali aktif bila masih relevan |
+| `error` | teks 12px `--error` + border flash `--error` 200ms sekali (design.md §6); bila status sudah final di server (409) popup menutup 2 dtk kemudian, bila gagal sementara (jaringan/5xx) popup kembali dan tombol aktif lagi |
 
 **Pesan 409 (persona, bukan error mentah)** — mapping dari `DecisionError` (specs.md §6.2a):
 

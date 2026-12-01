@@ -321,16 +321,21 @@ fn App() -> Element {
                     fase.set(GundukanFase::Idle);
                 }
                 Err(e) => {
-                    // Persona 2 detik → Idle (design.md §5.7).
+                    // Persona 2 detik, lalu popup kembali bila approval masih
+                    // pending: kirim ulang tidak perlu menunggu polling 5 dtk.
                     fase.set(GundukanFase::Error);
                     pesan_error.set(Some(e.pesan()));
                     tokio::time::sleep(std::time::Duration::from_secs(2)).await;
                     pesan_error.set(None);
-                    approval.set(None);
                     keputusan.set(None);
                     isi = None;
                     slot = None;
-                    fase.set(GundukanFase::Idle);
+                    if e.masih_berlaku() && approval().is_some() {
+                        fase.set(GundukanFase::Waiting);
+                    } else {
+                        approval.set(None);
+                        fase.set(GundukanFase::Idle);
+                    }
                 }
             }
         }

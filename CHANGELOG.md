@@ -7,6 +7,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/); versi seman
 ### Finishing rilis — Mode Tempel hidup, CI, aksesibilitas
 - `main.rs`: tombol "Mode Tempel" berhenti jadi no-op — memanggil `overlay::toggle_always_on_top(&window.window)` dan label berganti `Lepas Tempel`/`Mode Tempel`; diuji langsung di app (klik dua arah, proses tetap hidup, AX membaca label berubah)
 - `main.rs`: status awal `mata terpejam…` (typo `matahun` dihapus); titik status jadi dekoratif `aria-hidden` — status dibaca dari teks `{health}` (WCAG 1.4.1)
+- `main.rs`/`gateway.rs`: gagal kirim keputusan tidak lagi membuang approval — `DecisionError::masih_berlaku()` memisahkan status final (409 `SudahDiputuskan`/`TempoHabis` → tutup) dari gagal sementara (jaringan/5xx → popup kembali, tanpa menunggu polling 5 dtk)
 - `app/Cargo.toml`: versi crate `0.1.0` → `0.1.4` selaras README/CHANGELOG
 - `.github/workflows/ci.yml`: fmt + clippy `-D warnings` + test di `windows-latest`, toolchain dari `rust-toolchain.toml` (1.96.0)
 - Test **21/21**; clippy `--all-targets -D warnings` dan fmt PASS

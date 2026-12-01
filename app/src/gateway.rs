@@ -60,6 +60,13 @@ impl DecisionError {
             Self::Lain(msg) => format!("pintu menolak dengan wajah aneh: {msg}"),
         }
     }
+
+    /// Approval masih layak ditampilkan ulang setelah gagal kirim. 409
+    /// `SudahDiputuskan`/`TempoHabis` berarti status sudah final di server;
+    /// `Lain` (jaringan/5xx/409 tak dikenal) boleh dicoba lagi.
+    pub fn masih_berlaku(&self) -> bool {
+        matches!(self, Self::Lain(_))
+    }
 }
 
 impl From<reqwest::Error> for DecisionError {
@@ -548,5 +555,8 @@ mod tests {
             "izin ini sudah diputuskan"
         );
         assert_eq!(DecisionError::TempoHabis.pesan(), "tempohnya habis");
+        assert!(!DecisionError::SudahDiputuskan.masih_berlaku());
+        assert!(!DecisionError::TempoHabis.masih_berlaku());
+        assert!(DecisionError::Lain("timeout".into()).masih_berlaku());
     }
 }
