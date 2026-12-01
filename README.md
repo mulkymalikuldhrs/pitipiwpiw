@@ -4,7 +4,7 @@
 
 **PITIPIWPIW** adalah jendela desktop untuk mesin agent personal — dibangun sebagai antarmuka human-in-the-loop: agent yang bekerja di latar tetap *terjangkau* lewat pill "Gundukan", dan setiap aksi berisiko berhenti sampai manusia menekan tombol.
 
-**Status**: v0.1.0 — foundation + E1 selesai (Gundukan pill live). Lihat [docs/_index.md](docs/_index.md).
+**Status**: v0.1.3 — foundation + E1/E2/E-vis selesai (Gundukan pill live, Izin Dulu popup, hidden-until-hover opsional). Lihat [docs/_index.md](docs/_index.md).
 
 ## Kenapa Ada
 
@@ -44,8 +44,8 @@ Integrasi murni lewat REST lokal + loopback fail-closed. Keputusan arsitektur: [
 
 | Fitur | Status | Arti |
 |-------|--------|------|
-| **Gundukan** | ✅ E1 | Pill 320×48 top-center, selalu-hidup; klik → fokus jendela utama; menyembul 6px saat tersembunyi; diam saat fullscreen |
-| **Izin Dulu** | 🚧 E2 | Popup approval di pill: `Boleh` / `Jangan` → Kandang; 409 ditangani mulus |
+| **Gundukan** | ✅ E1+E-vis | Pill 320×48 top-center, selalu-hidup; klik → fokus jendela utama; menyembul 6px saat tersembunyi; diam saat fullscreen; opsi "nyamar sampai di-hover" (persist lokal) |
+| **Izin Dulu** | ✅ E2 | Popup approval di pill: `Boleh` / `Jangan` → Kandang; 409 ditangani mulus |
 | **Denyut** | 📋 E3 | Sinyal preferensi on-device (klik/dismiss/stop-asking) |
 | **Smart alarm** | 📋 E4 | Personalisasi dengan eval/self-learning |
 | **Wawasan** | 📋 E5 | Ringkasan harian agent |
@@ -107,7 +107,7 @@ Index lengkap: [docs/_index.md](docs/_index.md)
 cargo check -p pitipiwpiw-app
 cargo clippy -p pitipiwpiw-app -- -D warnings
 cargo fmt --all --check
-cargo test -p pitipiwpiw-app   # 3 test kontrak klien
+cargo test -p pitipiwpiw-app   # 8 test: 5 kontrak gateway + 3 preferensi pill
 ```
 
 Konvensi: dokumentasi Bahasa Indonesia, kosakata persona di [docs/persona.md](docs/persona.md), quality gates G1-G8 = kontrak yang tidak boleh diturunkan diam-diam. Kode upstream di `runtime/` tidak dimodifikasi.

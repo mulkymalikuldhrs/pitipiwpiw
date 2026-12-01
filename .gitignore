@@ -20,6 +20,10 @@ app/dist/
 Thumbs.db
 .DS_Store
 
+# Knowledge graph & audit (hasil tool lokal)
+graphify-out/
+AUDIT-REPORT.md
+
 # Secrets
 .env
 .env.*

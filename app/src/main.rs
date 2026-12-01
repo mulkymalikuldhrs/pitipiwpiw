@@ -172,7 +172,8 @@ fn App() -> Element {
         let client = GatewayClient::new("http://127.0.0.1:42617");
         loop {
             // Gate fullscreen: pill diam saat user presentasi/game d3d.
-            if overlay::fullscreen_active() {
+            // Kecuali user pilih "tetap di atas" (prefs.fullscreen_stay).
+            if overlay::fullscreen_active() && !mode_idle.peek().fullscreen_stay {
                 if let Some(g) = gundukan() {
                     g.set_visible(false);
                 }
@@ -346,6 +347,23 @@ fn App() -> Element {
                             },
                         }
                         "gundukan nyamar sampai di-hover"
+                    }
+                }
+            }
+            {
+                let stay = mode_idle.read().fullscreen_stay;
+                rsx! {
+                    label {
+                        style: "display:flex;align-items:center;gap:8px;font-size:12px;color:{t.fg};cursor:pointer;user-select:none;",
+                        input {
+                            r#type: "checkbox",
+                            checked: stay,
+                            onclick: move |_| {
+                                mode_idle.write().fullscreen_stay = !stay;
+                                mode_idle.peek().save();
+                            },
+                        }
+                        "tetap di atas saat fullscreen"
                     }
                 }
             }

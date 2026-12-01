@@ -24,12 +24,14 @@ fn path_prefs() -> PathBuf {
     PathBuf::from("gundukan.json")
 }
 
-/// Preferensi yang dipersist (E-vis tahap 2). Field baru menyusul
-/// (fullscreen "tetap di atas" → fase lanjutan, kontrak §6.2b).
+/// Preferensi yang dipersist (E-vis tahap 2).
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, Default)]
 pub struct GundukanPrefs {
     /// Mode idle pill: "clock" (default) | "strip" (hidden until hover).
     pub idle_mode: Option<String>,
+    /// Tetap di atas saat app fullscreen (default false = sembunyi, kontrak §6.2b).
+    #[serde(default)]
+    pub fullscreen_stay: bool,
 }
 
 impl GundukanPrefs {
@@ -94,5 +96,21 @@ mod tests {
     fn json_bekas_tidak_panic() {
         let p: GundukanPrefs = serde_json::from_str("{rusak").unwrap_or_default();
         assert_eq!(p.idle_mode(), IdleMode::Clock);
+    }
+
+    #[test]
+    fn fullscreen_stay_default_false_dan_roundtrip() {
+        let p = GundukanPrefs::default();
+        assert!(!p.fullscreen_stay);
+        let p2 = GundukanPrefs {
+            fullscreen_stay: true,
+            ..Default::default()
+        };
+        let s = serde_json::to_string(&p2).unwrap();
+        let p3: GundukanPrefs = serde_json::from_str(&s).unwrap();
+        assert!(p3.fullscreen_stay);
+        // JSON lama tanpa field = default false (serde default).
+        let lama: GundukanPrefs = serde_json::from_str("{\"idle_mode\":\"clock\"}").unwrap();
+        assert!(!lama.fullscreen_stay);
     }
 }
