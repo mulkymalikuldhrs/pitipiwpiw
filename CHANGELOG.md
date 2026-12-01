@@ -2,6 +2,24 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/); versi semantik.
 
+## [0.1.4] - 2026-12-02
+
+### Pengerasan keamanan, performa, dan data lokal (audit 8 dimensi)
+- `gateway.rs`: guard origin pindah ke satu fungsi `assert_loopback_url` dipakai `KandangClient` **dan** `GatewayClient` (sebelumnya klien Pintu tanpa guard); IPv6 `[::1]` diterima lewat `IpAddr::is_loopback` (bug: allowlist lama menolak `[::1]`); `health()` ikut dijaga; `invoke_tool` menolak nama di luar satu segmen (`is_valid_tool_name`) — menutup dot-segment/`?`/`#` ke endpoint lain di origin loopback
+- `main.rs`: keputusan approval kini terikat ke `(id, bool)` sehingga polling 5 dtk tidak bisa menukar item yang disetujui (TOCTOU); `Approval::from_json` menolak id invalid dan polling memilih entri valid pertama (`find_map`), tidak lagi memunculkan popup macet
+- `overlay.rs`: satu `region_geometri()` + `terapkan_region()` menggantikan tiga jalur `CreateRoundRectRgn`; cache `(HWND, tinggi)` menghentikan `SetWindowRgn` 2×/detik saat tinggi tidak berubah; dead code `set_pill_region` dihapus
+- `prefs.rs`/`denyut.rs`: satu `data_dir()` (`PITIPIWPIW_DATA_DIR` → `%APPDATA%\Pitipiwpiw` → temp, bukan CWD); simpan prefs atomik (`.tmp` + rename)
+- `main.rs`: satu `KandangClient` untuk seluruh umur coroutine (bukan `Client::build` tiap 5 dtk); token dibaca sekali; `connect_timeout` 2 dtk di kedua klien
+- `.gitignore`: `*.jsonl` (denyut.jsonl) dan `d57-skeleton-backup.tar.gz`
+- Test **21/21**; gates check/clippy `--all-targets -D warnings`/fmt PASS
+
+### E3 Denyut v0 (2a2e92e) — feedback loop personalisasi on-device
+- `app/src/denyut.rs`: `Sinyal::{Klik, Dismiss, StopAsking}` (snake_case di disk, pola Memo), `EventDenyut` JSONL append-only `%APPDATA%\Pitipiwpiw\denyut.jsonl` (epoch detik, kategori, konteks tanpa secrets); `catat`/`baca_semua` no-panic
+- Wiring `main.rs`: klik pill → `Klik`/`cek_napas`; tombol `Boleh` → `Klik`/`izin_dulu`+hash approval; `Jangan` → `Dismiss`/`izin_dulu`+hash (ADR 0003 §3)
+- `StopAsking` tersedia di enum, belum terikat UI (E4/E5 konsumen)
+- Test 13/13 (4 baru: event serde roundtrip, sinyal snake_case, tahan baris rusak, file absen); gates check/clippy -D warnings/fmt PASS
+- Docs: todo.md E3 tuntas, prd FR-11, specs §6.3a, criteria G2 13 test
+
 ## [0.1.3] - 2026-12-01
 
 ### E-vis tahap 3 — opsi fullscreen "tetap di atas" (4f70888) — E-VIS TUNTAS

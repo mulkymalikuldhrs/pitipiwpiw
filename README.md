@@ -4,7 +4,7 @@
 
 **PITIPIWPIW** adalah jendela desktop untuk mesin agent personal — dibangun sebagai antarmuka human-in-the-loop: agent yang bekerja di latar tetap *terjangkau* lewat pill "Gundukan", dan setiap aksi berisiko berhenti sampai manusia menekan tombol.
 
-**Status**: v0.1.3 — foundation + E1/E2/E-vis selesai (Gundukan pill live, Izin Dulu popup, hidden-until-hover opsional). Lihat [docs/_index.md](docs/_index.md).
+**Status**: v0.1.4 — foundation + E1/E2/E-vis/E3 selesai (Gundukan pill live, Izin Dulu popup, hidden-until-hover opsional, Denyut feedback loop v0). Lihat [docs/_index.md](docs/_index.md).
 
 ## Kenapa Ada
 
@@ -107,7 +107,7 @@ Index lengkap: [docs/_index.md](docs/_index.md)
 cargo check -p pitipiwpiw-app
 cargo clippy -p pitipiwpiw-app -- -D warnings
 cargo fmt --all --check
-cargo test -p pitipiwpiw-app   # 8 test: 5 kontrak gateway + 3 preferensi pill
+cargo test -p pitipiwpiw-app   # 21 test: gateway 10, prefs 6, denyut 4, region 2*
 ```
 
 Konvensi: dokumentasi Bahasa Indonesia, kosakata persona di [docs/persona.md](docs/persona.md), quality gates G1-G8 = kontrak yang tidak boleh diturunkan diam-diam. Kode upstream di `runtime/` tidak dimodifikasi.

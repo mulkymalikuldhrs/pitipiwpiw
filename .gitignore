@@ -30,8 +30,12 @@ AUDIT-REPORT.md
 *.pem
 *.key
 
-# Logs
+# Logs & data lokal (denyut.jsonl tidak boleh masuk repo)
 *.log
+*.jsonl
+
+# Backup lokal owner
+d57-skeleton-backup.tar.gz
 
 # Node (dioxus web assets if any)
 node_modules/

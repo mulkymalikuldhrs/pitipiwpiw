@@ -76,6 +76,20 @@ pub const DARK_WARM_MONO: Theme = Theme {
 - Layout: single column di 420×320 default window; 2 kolom jika di-resize > 720px.
 - Card padding: 12px; section gap: 16px; page padding: 24px.
 
+### Kontrak ukuran window (sumber: `app/src/overlay.rs`)
+
+| Mode | Ukuran logis | Sumber |
+|------|--------------|--------|
+| Pill idle (morph clock/strip) | 320×48 | `PILL_W`/`PILL_H` |
+| Pill saat hover penuh | 320×24 region (`PEEK_H`) di dalam 320×48 | `region_for` |
+| Pill dengan popup approval | 320×168 (`POPUP_H`) | `set_region` |
+| Window studio / detached | 815×77 | `detach()` |
+| Window studio default (design) | 420×320 | §4 di atas |
+
+Catatan: 815×77 adalah window "lepas dari pill" (dekorasi + resizable), bukan
+canvas komponen; 420×320 tetap ukuran isi studio. Region clip selalu
+`PILL_W` agar hover tidak hilang saat tinggi berubah.
+
 ---
 
 ## 5. Komponen Inti

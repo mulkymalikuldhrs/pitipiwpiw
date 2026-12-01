@@ -1,7 +1,7 @@
 # PITIPIWPIW — Indeks Dokumentasi
 
 Tanggal: 2026-12-01  
-Status: PITIPIWPIW v0.1.3 (fase E lanjutan: E-vis tahap 1+2 terkomit)
+Status: PITIPIWPIW v0.1.4 (fase E lanjutan: E-vis + E3 Denyut v0 terkomit)
 
 ---
 
@@ -59,7 +59,7 @@ Status: PITIPIWPIW v0.1.3 (fase E lanjutan: E-vis tahap 1+2 terkomit)
 | C | Root manifests (README, AGENTS, CLAUDE, SOUL, CHANGELOG, TODO) | SELESAI |
 | D | Skeletons: gateway, overlay (Gundukan), theme, self_rag, fusion, routing_strategy, mcp_server (endpoint internal) | SEBAGIAN (D1-D4 selesai; D5-D7 runtime tertunda) |
 | E | Antarmuka proaktif: E1 Gundukan Mini, E2 Izin Dulu popup, E-vis tahap 1 (hidden-until-hover) + tahap 2 (opsi user Clock/StripInvis persist) | SEBAGIAN (E1, E2, E-vis tuntas; E3-E5 + E2b menunggu; verifikasi visual owner pending) |
-| G1-G8 | Gates | SEBAGIAN (G1/G2/G7/G7.5 app LULUS — test kini 8/8; G8 + varian --workspace tertunda) |
+| G1-G8 | Gates | SEBAGIAN (G1/G2/G7/G7.5 app LULUS — test kini 21/21; G8 + varian --workspace tertunda) |
 
 Catatan verifikasi: cargo check penuh 3 crates terverifikasi; `cargo check --workspace` penuh (G1) dan gates lain BELUM dijalankan — lihat criteria.md sebelum mengklaim.
 
