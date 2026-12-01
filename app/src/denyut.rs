@@ -46,17 +46,11 @@ pub struct EventDenyut {
 }
 
 /// Path file event: `%APPDATA%\Pitipiwpiw\denyut.jsonl`.
-/// Fallback: folder current dir saat APPDATA tak ada (test/non-Windows).
-#[cfg(windows)]
+/// `PITIPIWPIW_DATA_DIR` menimpa folder ini (dipakai test; tanpa menyentuh
+/// APPDATA asli). Fallback terakhir: temp dir — data feedback tidak boleh
+/// pernah lahir di folder repo.
 pub fn path_denyut() -> PathBuf {
-    std::env::var_os("APPDATA")
-        .map(|d| PathBuf::from(d).join("Pitipiwpiw").join("denyut.jsonl"))
-        .unwrap_or_else(|| PathBuf::from("denyut.jsonl"))
-}
-
-#[cfg(not(windows))]
-pub fn path_denyut() -> PathBuf {
-    PathBuf::from("denyut.jsonl")
+    crate::prefs::data_dir().join("denyut.jsonl")
 }
 
 /// Catat satu event: append satu baris JSON + newline. Folder dibuat

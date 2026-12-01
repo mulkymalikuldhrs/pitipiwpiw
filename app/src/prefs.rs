@@ -10,18 +10,38 @@ use std::path::PathBuf;
 
 use crate::overlay::IdleMode;
 
-/// Path file preferensi: `%APPDATA%\Pitipiwpiw\gundukan.json`.
-/// Fallback: folder current dir saat APPDATA tak ada (test/non-Windows).
-#[cfg(windows)]
-fn path_prefs() -> PathBuf {
-    std::env::var_os("APPDATA")
-        .map(|d| PathBuf::from(d).join("Pitipiwpiw").join("gundukan.json"))
-        .unwrap_or_else(|| PathBuf::from("gundukan.json"))
+/// Folder data aplikasi. `PITIPIWPIW_DATA_DIR` menimpa `%APPDATA%` (dipakai
+/// test); fallback terakhir = temp dir, bukan current dir — file user tidak
+/// boleh lahir di folder repo (AuditSecurity).
+pub(crate) fn data_dir() -> PathBuf {
+    std::env::var_os("PITIPIWPIW_DATA_DIR")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("APPDATA").map(|d| PathBuf::from(d).join("Pitipiwpiw")))
+        .unwrap_or_else(|| std::env::temp_dir().join("Pitipiwpiw"))
 }
 
-#[cfg(not(windows))]
 fn path_prefs() -> PathBuf {
-    PathBuf::from("gundukan.json")
+    data_dir().join("gundukan.json")
+}
+
+/// Tulis atomik: tulis ke `.tmp` lalu rename. `fs::write` langsung bisa
+/// meninggalkan JSON setengah jadi bila proses mati di tengah (AuditSecurity).
+fn simpan_ke(p: &std::path::Path, prefs: &GundukanPrefs) -> std::io::Result<()> {
+    let s = serde_json::to_string_pretty(prefs)
+        .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
+    if let Some(dir) = p.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    let tmp = p.with_extension("json.tmp");
+    std::fs::write(&tmp, s)?;
+    std::fs::rename(&tmp, p)
+}
+
+fn muat_dari(p: &std::path::Path) -> GundukanPrefs {
+    std::fs::read_to_string(p)
+        .ok()
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_default()
 }
 
 /// Preferensi yang dipersist (E-vis tahap 2).
@@ -37,22 +57,13 @@ pub struct GundukanPrefs {
 impl GundukanPrefs {
     /// Baca dari disk; file rusak/absen = default (Clock) — no-panic.
     pub fn load() -> Self {
-        match std::fs::read_to_string(path_prefs()) {
-            Ok(s) => serde_json::from_str(&s).unwrap_or_default(),
-            Err(_) => Self::default(),
-        }
+        muat_dari(&path_prefs())
     }
 
     /// Simpan ke disk; folder dibuat otomatis. Error = biarkan (preferensi
     /// hilang saat reboot bukan alasan crash).
     pub fn save(&self) {
-        let p = path_prefs();
-        if let Some(dir) = p.parent() {
-            let _ = std::fs::create_dir_all(dir);
-        }
-        if let Ok(s) = serde_json::to_string_pretty(self) {
-            let _ = std::fs::write(p, s);
-        }
+        let _ = simpan_ke(&path_prefs(), self);
     }
 
     /// Mode idle tersimpan; default Clock bila belum pernah diset.
@@ -90,6 +101,30 @@ mod tests {
         p.set_idle_mode(IdleMode::StripInvis);
         assert_eq!(p.idle_mode(), IdleMode::StripInvis);
         assert_eq!(p.idle_mode.as_deref(), Some("strip"));
+    }
+
+    #[test]
+    fn simpan_atomik_roundtrip_tanpa_tmp() {
+        let dir = std::env::temp_dir().join(format!("pitipiwpiw-prefs-{}", std::process::id()));
+        let p = dir.join("gundukan.json");
+        let mut prefs = GundukanPrefs::default();
+        prefs.set_idle_mode(IdleMode::StripInvis);
+        prefs.fullscreen_stay = true;
+        simpan_ke(&p, &prefs).unwrap();
+        let balik = muat_dari(&p);
+        assert_eq!(balik.idle_mode(), IdleMode::StripInvis);
+        assert!(balik.fullscreen_stay);
+        assert!(
+            !p.with_extension("json.tmp").exists(),
+            "tmp harus di-rename"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn muat_file_absen_default_clock() {
+        let p = std::env::temp_dir().join("pitipiwpiw-tidak-ada/gundukan.json");
+        assert_eq!(muat_dari(&p).idle_mode(), IdleMode::Clock);
     }
 
     #[test]
