@@ -134,13 +134,6 @@ impl GundukanState {
     pub fn set_visible(&self, _visible: bool) {}
 }
 
-#[cfg(windows)]
-unsafe fn set_pill_region(hwnd: isize, visible: bool) {
-    unsafe {
-        set_pill_region3(hwnd, RegionMode::from_visible(visible));
-    }
-}
-
 /// Mode region 3-negasi (E-vis kontrak specs.md §6.2b): full pill / strip
 /// 6px menyembul / strip 2px tak terlihat (alpha 0 via region tipis saja).
 #[cfg(windows)]
@@ -154,9 +147,6 @@ enum RegionMode {
 
 #[cfg(windows)]
 impl RegionMode {
-    fn from_visible(visible: bool) -> Self {
-        if visible { Self::Full } else { Self::Peek }
-    }
     fn dimensi(self) -> (i32, i32) {
         match self {
             Self::Full => (PILL_H, 24),
@@ -166,18 +156,49 @@ impl RegionMode {
     }
 }
 
+/// Satu-satunya pemilik pemetaan tinggi/radius region (Quality audit: tiga
+/// jalur CreateRoundRectRgn terpisah rawan menyimpang).
 #[cfg(windows)]
-unsafe fn set_pill_region3(hwnd: isize, mode: RegionMode) {
+fn region_geometri(mode: RegionMode, popup_buka: bool) -> (i32, i32) {
+    const POPUP_H: i32 = 168;
+    if popup_buka {
+        (POPUP_H, 24)
+    } else {
+        mode.dimensi()
+    }
+}
+
+/// Region terakhir yang sudah dipasang per HWND. Poll 500ms memanggil
+/// `set_visible` terus-menerus; tanpa cache ini `SetWindowRgn` + alokasi
+/// region jalan 2x/detik walau tinggi tidak berubah (AuditPerformance).
+#[cfg(windows)]
+static REGION_HWND: std::sync::atomic::AtomicIsize = std::sync::atomic::AtomicIsize::new(0);
+#[cfg(windows)]
+static REGION_H: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
+
+#[cfg(windows)]
+unsafe fn terapkan_region(hwnd: isize, h: i32, radius: i32) {
+    use std::sync::atomic::Ordering;
     use windows::Win32::Foundation::HWND;
     use windows::Win32::Graphics::Gdi::{CreateRoundRectRgn, SetWindowRgn};
 
-    let (h, radius) = mode.dimensi();
+    if REGION_HWND.load(Ordering::Relaxed) == hwnd && REGION_H.load(Ordering::Relaxed) == h {
+        return;
+    }
+    let hrgn = unsafe { CreateRoundRectRgn(0, 0, PILL_W, h, radius, radius) };
     unsafe {
-        let hrgn = CreateRoundRectRgn(0, 0, PILL_W, h, radius, radius);
         SetWindowRgn(HWND(hwnd as *mut _), hrgn, windows::Win32::Foundation::TRUE);
     }
+    REGION_HWND.store(hwnd, Ordering::Relaxed);
+    REGION_H.store(h, Ordering::Relaxed);
     // Region sengaja tidak di-free: begitu SetWindowRgn sukses, Windows yang
     // memilikinya (lifetime = window). Free manual = double-free.
+}
+
+#[cfg(windows)]
+unsafe fn set_pill_region3(hwnd: isize, mode: RegionMode) {
+    let (h, radius) = region_geometri(mode, false);
+    unsafe { terapkan_region(hwnd, h, radius) }
 }
 
 /// Ekstile pill: tidak mau fokus, tidak di taskbar, selalu paling depan.
@@ -254,16 +275,8 @@ pub fn set_pill_visible(_hwnd: isize, _visible: bool, _mode: IdleMode) {}
 /// window tidak resize, cuma clip area terlihat.
 #[cfg(windows)]
 pub fn set_pill_morph(hwnd: isize, popup_buka: bool) {
-    use windows::Win32::Foundation::HWND;
-    use windows::Win32::Graphics::Gdi::{CreateRoundRectRgn, SetWindowRgn};
-
-    const POPUP_H: i32 = 168;
-    let h = if popup_buka { POPUP_H } else { PILL_H };
-    let radius = 24;
-    unsafe {
-        let hrgn = CreateRoundRectRgn(0, 0, PILL_W, h, radius, radius);
-        SetWindowRgn(HWND(hwnd as *mut _), hrgn, windows::Win32::Foundation::TRUE);
-    }
+    let (h, radius) = region_geometri(RegionMode::Full, popup_buka);
+    unsafe { terapkan_region(hwnd, h, radius) }
 }
 
 #[cfg(not(windows))]
@@ -619,3 +632,31 @@ pub fn set_clickthrough(window: &dioxus::desktop::tao::window::Window, enabled: 
 
 #[cfg(not(windows))]
 pub fn set_clickthrough(_window: &dioxus::desktop::tao::window::Window, _enabled: bool) {}
+
+#[cfg(all(test, windows))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn region_geometri_konsisten_dengan_konstanta() {
+        assert_eq!(region_geometri(RegionMode::Full, false), (PILL_H, 24));
+        assert_eq!(region_geometri(RegionMode::Peek, false), (PEEK_H, 6));
+        assert_eq!(
+            region_geometri(RegionMode::Invis, false),
+            (STRIP_INVIS_H, 2)
+        );
+        // Popup menang atas mode apa pun: morph 320×168.
+        assert_eq!(region_geometri(RegionMode::Full, true), (168, 24));
+        assert_eq!(region_geometri(RegionMode::Invis, true), (168, 24));
+    }
+
+    #[test]
+    fn region_selalu_selebar_pill() {
+        // Region clip memakai PILL_W tetap; hover tidak boleh hilang saat
+        // tinggi berubah (kontrak §6.2b).
+        assert_eq!(PILL_W, 320);
+        const {
+            assert!(PILL_H > PEEK_H && PEEK_H > STRIP_INVIS_H);
+        }
+    }
+}
