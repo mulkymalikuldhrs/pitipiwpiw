@@ -1,3 +1,5 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
 //! PITIPIWPIW — jendela utama. Dioxus 0.7.5 desktop.
 //! Arsitektur: docs/architecture.md — UI bicara REST saja, tidak pernah memeluk inti.
 //!
@@ -6,8 +8,11 @@
 //! TIDAK ADA new_window / VirtualDom kedua / launch kedua.
 
 mod alamat;
+mod bahasa;
 mod denyut;
 mod gateway;
+mod katalog;
+mod mcp;
 mod overlay;
 mod prefs;
 mod theme;
@@ -21,7 +26,13 @@ const TEMBUS_DETIK: u64 = 10;
 
 fn main() {
     tracing_subscriber::fmt().init();
-    launch(App);
+    // dioxus.toml hanya dibaca CLI `dx`; build cargo butuh konfigurasi eksplisit.
+    let cfg = dioxus::desktop::Config::new().with_window(
+        dioxus::desktop::WindowBuilder::new()
+            .with_title("PITIPIWPIW")
+            .with_inner_size(dioxus::desktop::LogicalSize::new(420.0, 560.0)),
+    );
+    dioxus::LaunchBuilder::desktop().with_cfg(cfg).launch(App);
 }
 
 /// Fase siklus pill (kontrak specs.md §6.2a). Pemegang kebenaran = signal
@@ -76,8 +87,13 @@ impl Approval {
 /// tempo ringkas, tombol Boleh (primary) / Jangan (secondary). Tanpa emoji,
 /// tanpa gradient, motion = feedback saja.
 #[component]
-fn ApprovalPopup(approval: Approval, mut on_decide: Signal<Option<(String, bool)>>) -> Element {
+fn ApprovalPopup(
+    approval: Approval,
+    bahasa: bahasa::Bahasa,
+    mut on_decide: Signal<Option<(String, bool)>>,
+) -> Element {
     let t = DARK_WARM_MONO;
+    let tx = bahasa::teks(bahasa);
     // None = belum dikirim; Some((id, true)) = Boleh; Some((id, false)) = Jangan.
     let kirim = on_decide();
     let loading = kirim.is_some();
@@ -96,15 +112,15 @@ fn ApprovalPopup(approval: Approval, mut on_decide: Signal<Option<(String, bool)
     rsx! {
         div {
             style: "background:{t.surface};border:1px solid {t.border};border-radius:8px;padding:12px 14px;display:flex;flex-direction:column;gap:4px;",
-            div { style: "font-size:12px;color:{t.muted};text-transform:uppercase;letter-spacing:1px;", "IZIN DULU" }
+            div { style: "font-size:12px;color:{t.muted};text-transform:uppercase;letter-spacing:1px;", "{tx.izin_dulu}" }
             div {
                 style: "font-size:14px;font-weight:600;color:{t.fg};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;",
                 "{approval.target}"
             }
-            div { style: "font-size:12px;color:{t.fg};", "aksi: {approval.action}" }
+            div { style: "font-size:12px;color:{t.fg};", "{bahasa::aksi(bahasa, &approval.action)}" }
             div {
                 style: "font-size:12px;color:{t.muted};font-family:ui-monospace,monospace;",
-                "hash: {approval.hash} · tempo: {approval.expires_at}"
+                "{bahasa::hash_tempo(bahasa, &approval.hash, &approval.expires_at)}"
             }
             div { style: "display:flex;gap:8px;margin-top:6px;",
                 button {
@@ -114,7 +130,7 @@ fn ApprovalPopup(approval: Approval, mut on_decide: Signal<Option<(String, bool)
                         let id = approval.id.clone();
                         move |_| on_decide.set(Some((id.clone(), true)))
                     },
-                    "Boleh"
+                    "{tx.boleh}"
                 }
                 button {
                     style: "{jangan_style}",
@@ -123,11 +139,11 @@ fn ApprovalPopup(approval: Approval, mut on_decide: Signal<Option<(String, bool)
                         let id = approval.id.clone();
                         move |_| on_decide.set(Some((id.clone(), false)))
                     },
-                    "Jangan"
+                    "{tx.jangan}"
                 }
             }
             if loading {
-                div { style: "font-size:12px;color:{t.muted};", "mengirim keputusan…" }
+                div { style: "font-size:12px;color:{t.muted};", "{tx.mengirim}" }
             }
         }
     }
@@ -136,7 +152,7 @@ fn ApprovalPopup(approval: Approval, mut on_decide: Signal<Option<(String, bool)
 #[component]
 fn App() -> Element {
     let t = DARK_WARM_MONO;
-    let mut health = use_signal(|| "mata terpejam…".to_string());
+    let mut health = use_signal(String::new);
     let mut status_color = use_signal(|| t.muted);
 
     // E2g: fase pill — pemegang kebenaran signal Dioxus.
@@ -153,6 +169,19 @@ fn App() -> Element {
     // E-vis tahap 2: mode idle pill, persist lokal (prefs.rs). Muat sekali
     // saat attach; toggle user → set_idle_mode + save.
     let mut mode_idle = use_signal(prefs::GundukanPrefs::load);
+
+    // Bahasa UI (ID/EN), tersimpan di prefs yang sama.
+    let mut bahasa = use_signal(|| mode_idle.peek().bahasa());
+
+    // MCP: konfigurasi teks JSON apa adanya + status uji per server.
+    let mut mcp_teks = use_signal(|| {
+        serde_json::to_string_pretty(&mcp::Konfig::load()).unwrap_or_else(|_| "{}".to_string())
+    });
+    let mut mcp_status = use_signal(String::new);
+    let mut mcp_sibuk = use_signal(|| false);
+    // Katalog dibaca sekali saat mount (read-only, tidak berubah selama sesi).
+    let skills = use_signal(|| katalog::pindai_skills(&katalog::folder_skills()));
+    let plugins = use_signal(|| katalog::pindai_plugin(&katalog::folder_plugin()));
 
     // E1: jendela utama morph jadi Gundukan (pill top-center). E2: popup
     // dirender di window yang sama — morph region 320×48 ↔ 320×168.
@@ -187,6 +216,9 @@ fn App() -> Element {
                 denyut::catat(denyut::Sinyal::Klik, "cek_napas", "");
                 main_window.set_minimized(false);
                 main_window.set_focus();
+                // Pill == jendela utama; region pill meng-clip dashboard.
+                // Klik = buka studio supaya pengaturan bisa dipakai.
+                overlay::Gundukan::buka_studio(&main_window);
             }
         });
         let state = overlay::Gundukan::attach(&window.window, tx);
@@ -198,6 +230,8 @@ fn App() -> Element {
     // Handle kedua untuk tombol Mode Tempel; `window` di atas sudah dimiliki
     // closure use_hook.
     let window_tempel = dioxus::desktop::use_window();
+    let window_studio = dioxus::desktop::use_window();
+    let window_buka = dioxus::desktop::use_window();
 
     // Morph popup (kontrak langkah 6): pill 320×48 → 320×168 saat popup
     // muncul; kembali 48 saat popup tutup. Region bukan ukuran — window
@@ -244,7 +278,11 @@ fn App() -> Element {
                 }
                 Err(_) => {
                     // Pintu tak terjangkau: si inti mungkin tidur. Jangan panik, ulang nanti.
-                    health.set("pintu tak terjangkau".to_string());
+                    health.set(
+                        bahasa::teks(*bahasa.peek())
+                            .pintu_tak_terjangkau
+                            .to_string(),
+                    );
                     status_color.set(t.error);
                 }
             }
@@ -268,7 +306,7 @@ fn App() -> Element {
         loop {
             tokio::time::sleep(std::time::Duration::from_secs(5)).await;
             let Some(_) = token.as_ref() else {
-                kandang_status.set("kandang terkunci".to_string());
+                kandang_status.set(bahasa::teks(*bahasa.peek()).kandang_terkunci.to_string());
                 continue;
             };
             let url = alamat().kandang;
@@ -300,7 +338,7 @@ fn App() -> Element {
                     }
                 }
                 Err(_) => {
-                    kandang_status.set("kandang terkunci".to_string());
+                    kandang_status.set(bahasa::teks(*bahasa.peek()).kandang_terkunci.to_string());
                 }
             }
         }
@@ -393,27 +431,57 @@ fn App() -> Element {
     });
 
     let buka_popup = fase() == GundukanFase::Waiting && approval().is_some();
+    let health_teks = if health().is_empty() {
+        bahasa::teks(bahasa()).mata_terpejam.to_string()
+    } else {
+        health()
+    };
+    let tx = bahasa::teks(bahasa());
     rsx! {
         div {
             style: "{base_style(&t)}",
-            h1 { style: "font-size:24px;font-weight:600;margin:0 0 16px;", "PITIPIWPIW" }
+            div {
+                style: "display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;",
+                h1 { style: "font-size:20px;font-weight:600;margin:0;", "PITIPIWPIW" }
+                div { style: "display:flex;align-items:center;gap:6px;",
+                    button {
+                        style: "background:transparent;color:{t.muted};border:1px solid {t.border};border-radius:6px;padding:4px 8px;font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap;",
+                        title: "{tx.bahasa_label}",
+                        onclick: move |_| {
+                            let b = bahasa().berikut();
+                            bahasa.set(b);
+                            let mut p = mode_idle.write();
+                            p.set_bahasa(b);
+                            p.save();
+                        },
+                        "{bahasa().kode().to_uppercase()}"
+                    }
+                    button {
+                        style: "background:transparent;color:{t.fg};border:1px solid {t.border};border-radius:6px;padding:4px 10px;font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap;",
+                        onclick: move |_| {
+                            overlay::Gundukan::buka_studio(&window_buka.window);
+                        },
+                        "{tx.buka_studio}"
+                    }
+                }
+            }
             div {
                 style: "display:flex;align-items:center;gap:8px;margin-bottom:8px;",
                 span {
                     style: "width:8px;height:8px;border-radius:50%;background:{status_color};",
                     "aria-hidden": "true"
                 }
-                span { style: "color:{t.muted};font-size:12px;", "{health}" }
+                span { style: "color:{t.muted};font-size:12px;", "{health_teks}" }
                 if !kandang_status().is_empty() {
                     span { style: "color:{t.muted};font-size:12px;", "· {kandang_status}" }
                 }
             }
-            p { style: "color:{t.muted};font-size:12px;", "si inti tidur di luar; jendela ini cuma mengintip lewat pintu." }
+            p { style: "color:{t.muted};font-size:12px;", "{tx.inti_penjelasan}" }
             div {
                 style: "margin-top:12px;padding:12px;border:1px solid {t.border};border-radius:8px;",
                 div {
                     style: "font-size:12px;color:{t.muted};margin-bottom:8px;",
-                    "Alamat layanan (loopback saja; CLI --pintu-url / --kandang-url menang atas file)"
+                    "{tx.alamat_judul}"
                 }
                 label {
                     style: "display:flex;align-items:center;gap:8px;font-size:12px;color:{t.fg};margin-bottom:6px;",
@@ -451,12 +519,122 @@ fn App() -> Element {
                             Err(e) => alamat_error.set(e),
                         }
                     },
-                    "Simpan alamat"
+                    "{tx.simpan_alamat}"
                 }
                 if !alamat_error().is_empty() {
                     div {
                         style: "font-size:12px;color:{t.error};margin-top:6px;",
                         "{alamat_error}"
+                    }
+                }
+            }
+            div {
+                style: "margin-top:12px;padding:12px;border:1px solid {t.border};border-radius:8px;display:flex;flex-direction:column;gap:8px;",
+                div { style: "font-size:12px;color:{t.muted};", "{tx.mcp_judul}" }
+                div { style: "font-size:11px;color:{t.muted};", "{tx.mcp_petunjuk}" }
+                textarea {
+                    style: "width:100%;box-sizing:border-box;min-height:84px;resize:vertical;background:{t.surface};color:{t.fg};border:1px solid {t.border};border-radius:6px;padding:6px 8px;font:11px ui-monospace,monospace;",
+                    value: "{mcp_teks}",
+                    oninput: move |e| mcp_teks.set(e.value()),
+                }
+                div { style: "display:flex;gap:8px;flex-wrap:wrap;",
+                    button {
+                        style: "background:transparent;color:{t.fg};border:1px solid {t.border};border-radius:6px;padding:6px 14px;font-weight:600;cursor:pointer;",
+                        onclick: move |_| {
+                            match serde_json::from_str::<mcp::Konfig>(&mcp_teks()) {
+                                Ok(k) => match k.simpan() {
+                                    Ok(()) => mcp_status.set(tx.simpan_mcp_ok.to_string()),
+                                    Err(e) => mcp_status.set(format!("{}: {e}", tx.simpan_mcp_gagal)),
+                                },
+                                Err(e) => mcp_status.set(format!("JSON: {e}")),
+                            }
+                        },
+                        "{tx.mcp_simpan}"
+                    }
+                    button {
+                        style: "background:{t.accent};color:{t.bg};border:none;border-radius:6px;padding:6px 14px;font-weight:600;cursor:pointer;",
+                        disabled: mcp_sibuk(),
+                        onclick: move |_| {
+                            let k = match serde_json::from_str::<mcp::Konfig>(&mcp_teks()) {
+                                Ok(k) => k,
+                                Err(e) => {
+                                    mcp_status.set(format!("JSON: {e}"));
+                                    return;
+                                }
+                            };
+                            if k.server.is_empty() {
+                                mcp_status.set(tx.mcp_kosong.to_string());
+                                return;
+                            }
+                            mcp_sibuk.set(true);
+                            mcp_status.set(tx.mcp_memuat.to_string());
+                            let b = bahasa();
+                            spawn(async move {
+                                let mut hasil = Vec::new();
+                                for s in k.server.clone() {
+                                    let s2 = s.clone();
+                                    let r = tokio::task::spawn_blocking(move || mcp::uji(&s2)).await;
+                                    hasil.push(match r {
+                                        Ok(Ok(tools)) => bahasa::mcp_terhubung(b, &s.nama, tools.len()),
+                                        Ok(Err(e)) => bahasa::mcp_gagal(b, &s.nama, &e),
+                                        Err(e) => bahasa::mcp_gagal(b, &s.nama, &e.to_string()),
+                                    });
+                                }
+                                mcp_status.set(hasil.join("\n"));
+                                mcp_sibuk.set(false);
+                            });
+                        },
+                        "{tx.mcp_uji}"
+                    }
+                }
+                if !mcp_status().is_empty() {
+                    div {
+                        style: "font-size:11px;color:{t.muted};white-space:pre-wrap;font-family:ui-monospace,monospace;",
+                        "{mcp_status}"
+                    }
+                }
+            }
+            details {
+                style: "margin-top:12px;font-size:12px;color:{t.fg};",
+                summary { style: "cursor:pointer;color:{t.muted};", "{tx.skills_judul} ({skills().len()})" }
+                if skills().is_empty() {
+                    div { style: "color:{t.muted};margin-top:6px;", "{tx.katalog_kosong}" }
+                }
+                for s in skills() {
+                    div { style: "margin-top:6px;",
+                        div { style: "font-weight:600;", "{s.nama}" }
+                        if !s.deskripsi.is_empty() {
+                            div { style: "color:{t.muted};font-size:11px;", "{s.deskripsi}" }
+                        }
+                    }
+                }
+            }
+            details {
+                style: "margin-top:8px;font-size:12px;color:{t.fg};",
+                summary { style: "cursor:pointer;color:{t.muted};", "{tx.plugin_judul} ({plugins().len()})" }
+                if plugins().is_empty() {
+                    div { style: "color:{t.muted};margin-top:6px;", "{tx.katalog_kosong}" }
+                }
+                for p in plugins() {
+                    div { style: "margin-top:6px;",
+                        div { style: "font-weight:600;", "{p.nama}" }
+                        if !p.deskripsi.is_empty() {
+                            div { style: "color:{t.muted};font-size:11px;", "{p.deskripsi}" }
+                        }
+                    }
+                }
+            }
+            {
+                let g = gundukan();
+                rsx! {
+                    button {
+                        style: "background:transparent;color:{t.fg};border:1px solid {t.border};border-radius:6px;padding:6px 14px;font-weight:600;cursor:pointer;margin-top:12px;",
+                        onclick: move |_| {
+                            if let Some(g) = g.clone() {
+                                overlay::Gundukan::tutup_studio(&window_studio.window, &g);
+                            }
+                        },
+                        "{tx.kembali}"
                     }
                 }
             }
@@ -478,7 +656,7 @@ fn App() -> Element {
                                 }
                             },
                         }
-                        "gundukan nyamar sampai di-hover"
+                        "{tx.nyamar}"
                     }
                 }
             }
@@ -495,7 +673,7 @@ fn App() -> Element {
                                 mode_idle.peek().save();
                             },
                         }
-                        "tetap di atas saat fullscreen"
+                        "{tx.fullscreen}"
                     }
                 }
             }
@@ -505,14 +683,14 @@ fn App() -> Element {
                     overlay::toggle_always_on_top(&window_tempel.window);
                     topmost.toggle();
                 },
-                if topmost() { "Lepas Tempel" } else { "Mode Tempel" }
+                if topmost() { "{tx.lepas_tempel}" } else { "{tx.mode_tempel}" }
             }
             {
                 let aktif = tembus();
                 let label = if aktif {
-                    format!("Tembus aktif · {} dtk", TEMBUS_DETIK)
+                    bahasa::tembus_aktif(bahasa(), TEMBUS_DETIK)
                 } else {
-                    "Mode Tembus".to_string()
+                    tx.tembus.to_string()
                 };
                 let w = window_tempel.clone();
                 rsx! {
@@ -541,6 +719,7 @@ fn App() -> Element {
                 if let Some(a) = approval() {
                     ApprovalPopup {
                         approval: a,
+                        bahasa: bahasa(),
                         on_decide: keputusan,
                     }
                 }

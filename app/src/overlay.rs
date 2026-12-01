@@ -377,7 +377,7 @@ fn spawn_hit_test(state: std::sync::Arc<GundukanState>, on_click: Sender<()>) {
                         && pos.y >= rect.top
                         && pos.y < rect.bottom;
                     let down = (GetAsyncKeyState(VK_LBUTTON.0 as i32) & 0x8000u16 as i16) != 0;
-                    if inside && down && !prev_down && state.is_visible() {
+                    if !studio_aktif() && inside && down && !prev_down && state.is_visible() {
                         let _ = on_click.send(());
                     }
                     prev_down = down;
@@ -588,6 +588,41 @@ impl Gundukan {
     pub fn buka_studio(window: &dioxus::desktop::tao::window::Window) {
         STUDIO.store(true, Ordering::Relaxed);
         Self::detach(window);
+    }
+
+    #[cfg(not(windows))]
+    pub fn buka_studio(_window: &dioxus::desktop::tao::window::Window) {}
+
+    /// Kembali ke Gundukan tanpa melahirkan thread baru (attach hanya sekali).
+    #[cfg(windows)]
+    pub fn tutup_studio(window: &dioxus::desktop::tao::window::Window, state: &GundukanState) {
+        use dioxus::desktop::tao::dpi::{LogicalSize, PhysicalPosition};
+
+        window.set_resizable(false);
+        window.set_decorations(false);
+        window.set_always_on_top(true);
+        window.set_inner_size(LogicalSize::new(f64::from(PILL_W), f64::from(PILL_H)));
+        if let Some(m) = window.primary_monitor() {
+            let scale = m.scale_factor();
+            let pill_w = (f64::from(PILL_W) * scale).round() as i32;
+            window.set_outer_position(PhysicalPosition::new(
+                (m.size().width as i32 - pill_w) / 2,
+                0,
+            ));
+        }
+        state.visible.store(true, Ordering::Relaxed);
+        STUDIO.store(false, Ordering::Relaxed);
+        unsafe {
+            set_pill_region3(state.hwnd(), RegionMode::Full);
+        }
+        window.set_focus();
+    }
+
+    #[cfg(not(windows))]
+    pub fn tutup_studio(
+        _window: &dioxus::desktop::tao::window::Window,
+        _state: &GundukanStateStub,
+    ) {
     }
 
     #[cfg(not(windows))]
