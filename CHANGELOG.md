@@ -4,6 +4,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/); versi seman
 
 ## [Unreleased]
 
+### E-vis tahap 3 — opsi fullscreen "tetap di atas" (4f70888) — E-VIS TUNTAS
+- `prefs.rs`: field `fullscreen_stay` (default false = sembunyi; `#[serde(default)]` kompatibel JSON lama)
+- Checkbox "tetap di atas saat fullscreen" di jendela utama; gate Cek Napas kini `fullscreen_active() && !prefs.fullscreen_stay`
+- Test 9/9 (roundtrip + default + JSON lama); gates check/clippy/fmt PASS
+- Docs: README v0.1.3, criteria G2, _index fase E, specs §6.2b, todo
+
 ### E-vis tahap 2 — opsi user mode idle (c98daa3)
 - `prefs.rs` `GundukanPrefs`: persist lokal `%APPDATA%\Pitipiwpiw\gundukan.json` (on-device murni, ADR 0003 §3.3); file rusak/absen = default Clock, no-panic
 - Checkbox "gundukan nyamar sampai di-hover" di jendela utama: toggle Clock↔StripInvis → `set_idle_mode` + save; mode tersimpan diterapkan saat attach

@@ -393,7 +393,7 @@ Referensi notch "hidup" terverifikasi (riset 2026-12-01, semua pola di bawah ter
 - Drag top-edge: **tetap E2b** (kontrak §6.2c) — window utama di-morph, drag akan memindah jendela penuh.
 - Verifikasi: check + clippy `-D warnings` + test 8/8 + fmt PASS (CI-grade; run visual menunggu sesi owner).
 - Opsi user Clock↔StripInvis: **terkomit tahap 2** (2026-12-01, komit c98daa3) — `prefs.rs` `GundukanPrefs` persist lokal `%APPDATA%\Pitipiwpiw\gundukan.json` (on-device murni, ADR 0003 §3.3; file rusak/absen = default Clock no-panic). UI: checkbox "gundukan nyamar sampai di-hover" di jendela utama → `set_idle_mode` + save; mode tersimpan diterapkan saat attach. 3 test baru.
-- Stays-on-top vs hide di fullscreen: default **sembunyi** sudah jalan sejak E1; opsi "tetap di atas" menyusul (kontrak §6.2b, satu flag `fullscreen_stay` + bypass gate Cek Napas).
+- Stays-on-top vs hide di fullscreen: default **sembunyi** sejak E1; opsi "tetap di atas" **terkomit tahap 3** (2026-12-01, komit 4f70888) — flag `fullscreen_stay` di `GundukanPrefs` (default false, `#[serde(default)]` kompatibel JSON lama) + checkbox di jendela utama + bypass gate Cek Napas (`fullscreen_active() && !prefs.fullscreen_stay`). Test 9/9. **E-vis tuntas**; sisa verifikasi visual owner.
 
 ### 6.2c Kontrak E2 — window pill terpisah + Izin Dulu popup
 
