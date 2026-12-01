@@ -4,6 +4,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/); versi seman
 
 ## [0.1.4] - 2026-12-02
 
+### Finishing rilis — Mode Tempel hidup, CI, aksesibilitas
+- `main.rs`: tombol "Mode Tempel" berhenti jadi no-op — memanggil `overlay::toggle_always_on_top(&window.window)` dan label berganti `Lepas Tempel`/`Mode Tempel`; diuji langsung di app (klik dua arah, proses tetap hidup, AX membaca label berubah)
+- `main.rs`: status awal `mata terpejam…` (typo `matahun` dihapus); titik status jadi dekoratif `aria-hidden` — status dibaca dari teks `{health}` (WCAG 1.4.1)
+- `app/Cargo.toml`: versi crate `0.1.0` → `0.1.4` selaras README/CHANGELOG
+- `.github/workflows/ci.yml`: fmt + clippy `-D warnings` + test di `windows-latest`, toolchain dari `rust-toolchain.toml` (1.96.0)
+- Test **21/21**; clippy `--all-targets -D warnings` dan fmt PASS
+
 ### Pengerasan keamanan, performa, dan data lokal (audit 8 dimensi)
 - `gateway.rs`: guard origin pindah ke satu fungsi `assert_loopback_url` dipakai `KandangClient` **dan** `GatewayClient` (sebelumnya klien Pintu tanpa guard); IPv6 `[::1]` diterima lewat `IpAddr::is_loopback` (bug: allowlist lama menolak `[::1]`); `health()` ikut dijaga; `invoke_tool` menolak nama di luar satu segmen (`is_valid_tool_name`) — menutup dot-segment/`?`/`#` ke endpoint lain di origin loopback
 - `main.rs`: keputusan approval kini terikat ke `(id, bool)` sehingga polling 5 dtk tidak bisa menukar item yang disetujui (TOCTOU); `Approval::from_json` menolak id invalid dan polling memilih entri valid pertama (`find_map`), tidak lagi memunculkan popup macet

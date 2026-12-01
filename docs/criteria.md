@@ -74,21 +74,21 @@ ls C:\Users\Hi\Pitipiwpiw\docs\adr\*.md      # ≥ 1 (0001)
 ls C:\Users\Hi\Pitipiwpiw\docs\runbooks\*.md # ≥ 2
 ```
 
-**Checklist 14 docs**:
+**Checklist 14 docs** (semua ada per 2026-12-02):
 - [x] soul.md
 - [x] prd.md
 - [x] architecture.md
 - [x] specs.md
 - [x] design.md
 - [x] criteria.md (this file)
-- [ ] agents.md (B7)
-- [ ] blueprint.md (B8 — copy dari blueprint plan)
-- [ ] graph.md (B9)
-- [ ] structure.md (B10)
-- [ ] adr/0001 (B11)
-- [ ] _index.md (B12)
-- [ ] runbooks/deploy-windows.md (B13)
-- [ ] runbooks/debug-memory.md (B14)
+- [x] agents.md (B7)
+- [x] blueprint.md (B8 — copy dari blueprint plan)
+- [x] graph.md (B9)
+- [x] structure.md (B10)
+- [x] adr/0001 (B11)
+- [x] _index.md (B12)
+- [x] runbooks/deploy-windows.md (B13)
+- [x] runbooks/debug-memory.md (B14)
 
 **Tambahan G4 (Dinding Identitas)**: audit string user-facing (UI + docs kecuali runbook developer) tidak boleh memuat nama internal vendored — lihat architecture.md §0.
 
@@ -105,8 +105,8 @@ done
 ### G6 — Format
 
 ```bash
-cd C:\Users\Hi\Pitipiwpiw\app && cargo fmt --all --check
-# Exit code 0 = PASS
+cd C:\Users\Hi\Desktop\Pitipiwpiw\app && cargo fmt --all --check
+# Exit code 0 = PASS; otomatis di .github/workflows/ci.yml
 ```
 
 **Kriteria**: Zero diff. Jalankan `cargo fmt --all` jika fail, lalu re-check.
@@ -152,14 +152,14 @@ Berikut warnings kode internal vendored v0.9.0 yang DIABAIKAN (bukan bug kita):
 
 ## 4. Final Definition of Done (All Gates)
 
-- [ ] G1: `cargo check --workspace` exit 0
-- [ ] G2: `cargo test --workspace` exit 0, 0 failed
-- [ ] G3: Disk free ≥ 1.5 GB pre-build, ≥ 500 MB post-build
-- [ ] G4: 14 docs complete + ADR + 2 runbooks, audit Dinding Identitas lolos
-- [ ] G5: 0 broken cross-refs
-- [ ] G6: `cargo fmt --check` exit 0
-- [ ] G7: `cargo clippy -- -D warnings` exit 0 (app workspace)
-- [ ] G8: release binary ≤ 10 MB, launch OK
+- [x] G1: `cargo check --workspace` exit 0 — clippy `--all-targets` 2026-12-02 (0 error)
+- [x] G2: `cargo test --workspace` exit 0, 0 failed — 21/21 (2026-12-02)
+- [x] G3: Disk free ≥ 1.5 GB pre-build, ≥ 500 MB post-build — 12 GB bebas setelah build penuh
+- [x] G4: 14 docs complete + ADR + 2 runbooks, audit Dinding Identitas lolos
+- [x] G5: 0 broken cross-refs — skrip link internal 2026-12-02 (0 broken)
+- [x] G6: `cargo fmt --check` exit 0
+- [x] G7: `cargo clippy -- -D warnings` exit 0 (app workspace) — `--all-targets`
+- [x] G8: release binary ≤ 10 MB, launch OK — 9.09 MB, jendela pill tampil (2026-12-02)
 
 Semua gate harus PASS sebelum declare "PITIPIWPIW v0.1.0 ready".
 

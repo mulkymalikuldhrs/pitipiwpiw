@@ -25,7 +25,7 @@ Status board hidup. Sinkron dengan docs/criteria.md (gates) dan blueprint.md (fa
 - [ ] Overlay jadi fitur **Izin Dulu** popup (tombol `Boleh` / `Jangan`) — lihat ADR 0002 §5
 
 ## Phase D — Code Skeletons
-- [x] D1 `app/src/main.rs` — jendela utama + health check loop (klik Mode Tempel menyusul E1)
+- [x] D1 `app/src/main.rs` — jendela utama + health check loop (klik Mode Tempel menyusul E1) — **tuntas 2026-12-02**: tombol pill toggle topmost (`toggle_always_on_top`), diverifikasi langsung di app
 - [x] D2 `app/src/gateway.rs` — typed REST client → Pintu Pipipiw :42617 (specs.md §6.1)
 - [x] D3 `app/src/overlay.rs` — Mode Tempel/Mode Tembus via Win32 FFI (rwh_05; lihat ADR 0003 §2 untuk arah refactor E1)
 - [x] D4 `app/src/theme.rs` — design tokens → design.md §2

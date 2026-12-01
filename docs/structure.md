@@ -23,7 +23,7 @@ strip = true
 **Mengapa nested independent workspace?**
 - Pipipiw Core (di `runtime/`, modul internal vendored) punya `[workspace.dependencies]` untuk 29 modul — mereplikasinya ke root rapuh (drift saat upstream update).
 - `exclude = ["runtime"]` mencegah cargo root menyentuh runtime sama sekali.
-- Keputusan final, terdokumentasi di [ADR 0001](./adr/0001-zeroclaw-dioxus-split.md) (nama file historis; isi memakai kosakata PITIPIWPIW).
+- Keputusan final, terdokumentasi di [ADR 0001](./adr/0001-pemisahan-jendela-inti.md).
 
 ---
 

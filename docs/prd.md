@@ -45,7 +45,7 @@ Status: Final (disetujui via blueprint plan); v1.2 menambah FR-9..FR-12 antarmuk
 
 ### FR-1: Desktop Window (PITIPIWPIW)
 - [ ] Window 420×320 default, resizable, transparent background support
-- [ ] **Mode Tempel** toggle (Phase D3: overlay.rs)
+- [x] **Mode Tempel** toggle (Phase D3: overlay.rs; tombol pill `Lepas Tempel`/`Mode Tempel` — 2026-12-02)
 - [ ] System tray integration (Phase D3, leverage pattern tray referensi internal)
 - [ ] Frameless option untuk Mode Tempel
 

@@ -49,7 +49,8 @@ Integrasi murni lewat REST lokal + loopback fail-closed. Keputusan arsitektur: [
 | **Denyut** | 📋 E3 | Sinyal preferensi on-device (klik/dismiss/stop-asking) |
 | **Smart alarm** | 📋 E4 | Personalisasi dengan eval/self-learning |
 | **Wawasan** | 📋 E5 | Ringkasan harian agent |
-| **Mode Tempel / Tembus** | 📋 | Overlay always-on-top / click-through |
+| **Mode Tempel** | ✅ | Toggle always-on-top pill (`Lepas Tempel` / `Mode Tempel`); state jendela mengikuti |
+| **Mode Tembus** | 📋 | Click-through overlay (`set_clickthrough` siap, belum di-wire) |
 
 ## Quick Start
 

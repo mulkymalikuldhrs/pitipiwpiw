@@ -65,7 +65,7 @@ C:\Users\Hi\Pitipiwpiw\
 │   ├── graph.md                   # B9 — file ini
 │   ├── structure.md               # B10 — struktur workspace detail
 │   ├── adr\
-│   │   └── 0001-zeroclaw-dioxus-split.md  # B11 — keputusan arsitektur (nama file historis upstream; isi ADR memakai kosakata PITIPIWPIW)
+│   │   └── 0001-pemisahan-jendela-inti.md   # B11 — keputusan arsitektur (jendela dan inti dipisah)
 │   └── runbooks\
 │       ├── deploy-windows.md      # B13 — SOP deploy (boleh nama internal vendored)
 │       └── debug-memory.md        # B14 — SOP debug memory (boleh nama internal vendored)

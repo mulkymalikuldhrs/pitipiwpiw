@@ -370,7 +370,7 @@ Komponen pendukung di modul yang sama (helper E1, tetap terpakai fase berikutnya
 | `spawn_heartbeat(state)` | Thread 2s: `assert_topmost` berkala |
 | `fullscreen_active()` | Gate `SHQueryUserNotificationState == QUNS_BUSY \| QUNS_RUNNING_D3D_FULL_SCREEN` — pill diam saat user game/presentasi |
 
-Mode Tempel / Mode Tembus pindah jadi **sub-bagian helper** (`toggle_always_on_top`, `set_transparent`, `set_clickthrough`) — masih ada di overlay.rs untuk fase berikutnya, bukan lagi kontrak utama overlay.
+Mode Tempel / Mode Tembus pindah jadi **sub-bagian helper** (`toggle_always_on_top`, `set_transparent`, `set_clickthrough`). `toggle_always_on_top` dipakai tombol pill (`Lepas Tempel`/`Mode Tempel`, 2026-12-02); `set_clickthrough` masih menunggu wiring UI.
 
 ### 6.2b Kontrak E-visual — pola Oyenza (referensi studio.oyenza.com, MIT, native Rust tanpa web view)
 
