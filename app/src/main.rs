@@ -132,7 +132,7 @@ fn ApprovalPopup(approval: Approval, mut on_decide: Signal<Option<(String, bool)
 #[component]
 fn App() -> Element {
     let t = DARK_WARM_MONO;
-    let mut health = use_signal(|| "matahun terpejam…".to_string());
+    let mut health = use_signal(|| "mata terpejam…".to_string());
     let mut status_color = use_signal(|| t.muted);
 
     // E2g: fase pill — pemegang kebenaran signal Dioxus.
@@ -153,6 +153,9 @@ fn App() -> Element {
     // E1: jendela utama morph jadi Gundukan (pill top-center). E2: popup
     // dirender di window yang sama — morph region 320×48 ↔ 320×168.
     let mut gundukan = use_signal(|| None::<std::sync::Arc<overlay::GundukanState>>);
+    // Mode Tempel: pill selalu di atas (attach menyalakannya). Tombol melepas
+    // atau memasang topmost; state UI mengikuti apa yang dipasang.
+    let mut topmost = use_signal(|| true);
     let window = dioxus::desktop::use_window();
     use_hook(move || {
         let (tx, rx) = std::sync::mpsc::channel::<()>();
@@ -173,6 +176,10 @@ fn App() -> Element {
         state.set_idle_mode(mode_idle.peek().idle_mode());
         gundukan.set(Some(state));
     });
+
+    // Handle kedua untuk tombol Mode Tempel; `window` di atas sudah dimiliki
+    // closure use_hook.
+    let window_tempel = dioxus::desktop::use_window();
 
     // Morph popup (kontrak langkah 6): pill 320×48 → 320×168 saat popup
     // muncul; kembali 48 saat popup tutup. Region bukan ukuran — window
@@ -354,7 +361,7 @@ fn App() -> Element {
                 style: "display:flex;align-items:center;gap:8px;margin-bottom:8px;",
                 span {
                     style: "width:8px;height:8px;border-radius:50%;background:{status_color};",
-                    "aria-label": "napas pintu"
+                    "aria-hidden": "true"
                 }
                 span { style: "color:{t.muted};font-size:12px;", "{health}" }
                 if !kandang_status().is_empty() {
@@ -404,9 +411,10 @@ fn App() -> Element {
             button {
                 style: "background:{t.accent};color:{t.bg};border:none;border-radius:6px;padding:8px 16px;font-weight:600;cursor:pointer;",
                 onclick: move |_| {
-                    // Mode Tempel butuh window handle; aktif saat window terekspos ke component.
+                    overlay::toggle_always_on_top(&window_tempel.window);
+                    topmost.toggle();
                 },
-                "Mode Tempel"
+                if topmost() { "Lepas Tempel" } else { "Mode Tempel" }
             }
             // E2g: popup dirender DI DALAM window pill (satu-window).
             if buka_popup {
