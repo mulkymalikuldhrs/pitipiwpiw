@@ -41,3 +41,5 @@ d57-skeleton-backup.tar.gz
 node_modules/
 runtime/
 .audit-pre-e2.md
+.superpowers/
+dist/

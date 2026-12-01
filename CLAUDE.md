@@ -15,7 +15,7 @@ Tanggal: 2026-11-28
 
 ## Fakta Lingkungan (verified, jangan ditanya ulang)
 
-- **Disk**: C: kritis (~1.5 GB free). Cek G3 SEBELUM build apapun.
+- **Disk**: C: ~7 GB bebas (2026-12-02). Cek G3 SEBELUM build apapun.
 - **Cargo**: `/c/Users/Hi/.cargo/bin/cargo.exe` (TIDAK di PATH bash). Toolchain pin 1.96.0 via rust-toolchain.toml (auto-install MSVC).
 - **CARGO_TARGET_DIR**: set `C:/Users/Hi/Pitipiwpiw/app/dx-target` (Windows path). dx-target bisa dihapus auto-cleaner user → rebuild, bukan error.
 - **Python**: `C:\Python314\python.exe` (tidak ada `python3`).

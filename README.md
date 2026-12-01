@@ -51,6 +51,9 @@ Integrasi murni lewat REST lokal + loopback fail-closed. Keputusan arsitektur: [
 | **Wawasan** | 📋 E5 | Ringkasan harian agent |
 | **Mode Tempel** | ✅ | Toggle always-on-top pill (`Lepas Tempel` / `Mode Tempel`); state jendela mengikuti |
 | **Mode Tembus** | 📋 | Click-through overlay (`set_clickthrough` siap, belum di-wire) |
+| **Dua bahasa** | ✅ | Seluruh teks UI Indonesia/Inggris; toggle `ID`/`EN`, disimpan di `gundukan.json` |
+| **Katalog skills/plugin** | ✅ | Read-only: `%APPDATA%\Pitipiwpiw\skills`, `~/.omp/agent/managed-skills`, `~/.agents/skills`, `%APPDATA%\Pitipiwpiw\plugins`; daftar + jumlah di Studio |
+| **Klien MCP** | ✅ | `mcp.json` (`nama`, `perintah`, `args`) → handshake `initialize`/`tools/list`, watchdog 10 dtk, uji per server dari UI |
 
 ## Quick Start
 

@@ -58,6 +58,9 @@ pub struct GundukanPrefs {
     /// Alamat Kandang pilihan user (None = bawaan).
     #[serde(default)]
     pub kandang_url: Option<String>,
+    /// Bahasa UI: "id" (default) | "en".
+    #[serde(default)]
+    pub bahasa: Option<String>,
 }
 
 impl GundukanPrefs {
@@ -88,6 +91,15 @@ impl GundukanPrefs {
             }
             .to_string(),
         );
+    }
+
+    /// Bahasa tersimpan; default Indonesia.
+    pub fn bahasa(&self) -> crate::bahasa::Bahasa {
+        crate::bahasa::Bahasa::dari_pref(self.bahasa.as_deref())
+    }
+
+    pub fn set_bahasa(&mut self, b: crate::bahasa::Bahasa) {
+        self.bahasa = Some(b.kode().to_string());
     }
 }
 

@@ -46,7 +46,7 @@ pub fn css_vars(t: &Theme) -> String {
 
 pub fn base_style(t: &Theme) -> String {
     format!(
-        "background:{};color:{};font:14px system-ui,sans-serif;padding:24px;height:100vh;box-sizing:border-box;",
+        "background:{};color:{};font:14px system-ui,sans-serif;padding:24px;height:100vh;box-sizing:border-box;overflow-y:auto;",
         t.bg, t.fg
     )
 }

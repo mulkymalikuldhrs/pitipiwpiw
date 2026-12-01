@@ -73,7 +73,7 @@ pub const DARK_WARM_MONO: Theme = Theme {
 ## 4. Spacing & Layout
 
 - Spacing scale: 4 / 8 / 12 / 16 / 24 / 32 (px) — langkah konsisten, jangan arbitrary.
-- Layout: single column di 420×320 default window; 2 kolom jika di-resize > 720px.
+- Layout: single column di 480×640 default window; 2 kolom jika di-resize > 720px.
 - Card padding: 12px; section gap: 16px; page padding: 24px.
 
 ### Kontrak ukuran window (sumber: `app/src/overlay.rs`)
@@ -85,7 +85,7 @@ pub const DARK_WARM_MONO: Theme = Theme {
 | Pill disembunyikan (StripInvis) | 320×2 (`STRIP_INVIS_H`) | `region_geometri(Invis)` |
 | Pill dengan popup approval | 320×168 (`POPUP_H`) | `region_geometri(mode, true)` |
 | Window lepas pill | 815×77 | `detach()` |
-| Window studio default | 420×320 | §4 di atas |
+| Window studio default | 480×640 | `buka_studio()` |
 
 Catatan: 815×77 adalah window "lepas dari pill" (dekorasi + resizable), bukan
 canvas komponen; 420×320 tetap ukuran isi studio. Region clip selalu

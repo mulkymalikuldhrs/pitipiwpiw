@@ -24,6 +24,14 @@ const PEEK_H: i32 = 6;
 /// PILL_W×PILL_H, hover di area itu tetap terdeteksi.
 const STRIP_INVIS_H: i32 = 2;
 
+/// Mode studio: jendela dilepas dari region pill supaya dashboard bisa
+/// dipakai (klik Gundukan). Thread pill (hit-test/hover/detak/sync) diam.
+static STUDIO: AtomicBool = AtomicBool::new(false);
+
+pub fn studio_aktif() -> bool {
+    STUDIO.load(Ordering::Relaxed)
+}
+
 /// Mode tampilan idle pill (E-vis, pola Oyenza "hidden until hover").
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum IdleMode {
@@ -118,6 +126,9 @@ impl GundukanState {
     /// kepergiannya, jadi Cek Napas/fullscreen tidak menimpa Invis dengan Peek.
     #[cfg(windows)]
     pub fn set_visible(&self, visible: bool) {
+        if studio_aktif() {
+            return;
+        }
         self.visible.store(visible, Ordering::Relaxed);
         let mode = if visible {
             RegionMode::Full
@@ -185,7 +196,18 @@ unsafe fn terapkan_region(hwnd: isize, h: i32, radius: i32) {
     if REGION_HWND.load(Ordering::Relaxed) == hwnd && REGION_H.load(Ordering::Relaxed) == h {
         return;
     }
-    let hrgn = unsafe { CreateRoundRectRgn(0, 0, PILL_W, h, radius, radius) };
+    let hrgn = unsafe {
+        // SetWindowRgn memakai piksel fisik; PILL_W/h logis. Tanpa skala DPI,
+        // region 320 px memotong jendela 480 px di layar 150% dan separuh
+        // kanan pill (tombol Buka Studio) jadi tak bisa diklik.
+        use windows::Win32::UI::HiDpi::GetDpiForWindow;
+        let dpi = GetDpiForWindow(HWND(hwnd as *mut _));
+        let skala = if dpi == 0 { 1.0 } else { f64::from(dpi) / 96.0 };
+        let w = (f64::from(PILL_W) * skala).round() as i32;
+        let hf = (f64::from(h) * skala).round() as i32;
+        let r = (f64::from(radius) * skala).round() as i32;
+        CreateRoundRectRgn(0, 0, w, hf, r, r)
+    };
     unsafe {
         SetWindowRgn(HWND(hwnd as *mut _), hrgn, windows::Win32::Foundation::TRUE);
     }
@@ -275,6 +297,9 @@ pub fn set_pill_visible(_hwnd: isize, _visible: bool, _mode: IdleMode) {}
 /// window tidak resize, cuma clip area terlihat.
 #[cfg(windows)]
 pub fn set_pill_morph(hwnd: isize, popup_buka: bool) {
+    if studio_aktif() {
+        return;
+    }
     let (h, radius) = region_geometri(RegionMode::Full, popup_buka);
     unsafe { terapkan_region(hwnd, h, radius) }
 }
@@ -282,23 +307,19 @@ pub fn set_pill_morph(hwnd: isize, popup_buka: bool) {
 #[cfg(not(windows))]
 pub fn set_pill_morph(_hwnd: isize, _popup_buka: bool) {}
 
-/// E2d (kontrak specs.md §6.2a): pill hanya hidup saat jendela utama
-/// minimized; begitu main visible, pill disembunyikan (region strip 6px).
-/// Poll 500ms dari main.rs di thread ringan; region sengaja tidak
-/// memengaruhi AtomicBool visible — gate hit-test tetap milik GundukanState.
+/// E2d dulu menyembunyikan pill begitu jendela utama visible. Dengan morph
+/// E1 (pill == jendela utama) aturan itu membuat pill tak pernah terlihat;
+/// sekarang pill selalu hidup. Mode StripInvis tetap milik thread hover.
+/// Gate fullscreen: pill menyembul strip 6px saat presentasi/game.
 #[cfg(windows)]
 pub fn sync_pill_dengan_main(pill_hwnd: isize, mode: IdleMode) {
-    // Morph E1: pill == jendela utama, jadi cek IsIconic langsung.
-    let seharusnya = is_main_minimized(pill_hwnd);
-    set_pill_visible(pill_hwnd, seharusnya, mode);
-}
-
-/// Cek IsIconic pada window (morph E1: pill == main window).
-#[cfg(windows)]
-fn is_main_minimized(hwnd: isize) -> bool {
-    use windows::Win32::Foundation::HWND;
-    use windows::Win32::UI::WindowsAndMessaging::IsIconic;
-    unsafe { IsIconic(HWND(hwnd as *mut _)).as_bool() }
+    if studio_aktif() {
+        return;
+    }
+    if mode == IdleMode::StripInvis {
+        return; // hover thread yang memutuskan tampil/sembunyi
+    }
+    set_pill_visible(pill_hwnd, !fullscreen_active(), mode);
 }
 
 #[cfg(not(windows))]
@@ -373,7 +394,9 @@ fn spawn_heartbeat(state: std::sync::Arc<GundukanState>) {
         .spawn(move || {
             loop {
                 std::thread::sleep(std::time::Duration::from_secs(2));
-                assert_topmost(state.hwnd());
+                if !studio_aktif() {
+                    assert_topmost(state.hwnd());
+                }
             }
         })
         .expect("gagal melahirkan thread detak Gundukan");
@@ -399,6 +422,9 @@ fn spawn_hover(state: std::sync::Arc<GundukanState>) {
                 std::thread::sleep(std::time::Duration::from_millis(150));
                 if state.idle() != IdleMode::StripInvis {
                     continue; // mode Clock: biarkan E1/E2d pegang region
+                }
+                if studio_aktif() {
+                    continue;
                 }
                 if fullscreen_active() {
                     if hover_muncul {
@@ -461,6 +487,7 @@ impl Gundukan {
         use dioxus::desktop::tao::dpi::{LogicalSize, PhysicalPosition};
 
         // Morph ukuran & dekorasi jendela utama jadi pill.
+        STUDIO.store(false, Ordering::Relaxed);
         window.set_resizable(false);
         window.set_decorations(false);
         window.set_inner_size(LogicalSize::new(f64::from(PILL_W), f64::from(PILL_H)));
@@ -515,6 +542,10 @@ impl Gundukan {
                     windows::Win32::Foundation::TRUE,
                 );
             }
+            // Cache region ikut gugur: tanpa ini, tutup_studio memanggil
+            // set_pill_region3(Full) yang early-return karena cache masih
+            // (hwnd, 48) — window kembali tanpa region dan tidak ter-clip.
+            REGION_HWND.store(0, Ordering::Relaxed);
             // 2. Style: hapus EX flags pill (baca-modif-tulis, bukan overwrite).
             unsafe {
                 use windows::Win32::Foundation::HWND;
@@ -535,12 +566,28 @@ impl Gundukan {
             }
             window.set_always_on_top(false);
         }
-        // 3. Decorations + ukuran default app (design.md §4: 815x77 logis).
+        // 3. Decorations + ukuran studio (design.md §4): dashboard penuh.
         window.set_resizable(true);
         window.set_decorations(true);
-        window.set_inner_size(LogicalSize::new(815.0, 77.0));
-        // 4. Posisi normal kembali.
-        window.set_outer_position(LogicalPosition::new(480.0, 0.0));
+        window.set_inner_size(LogicalSize::new(480.0, 640.0));
+        // 4. Posisi: top-center monitor primary, sedikit turun dari tepi.
+        if let Some(m) = window.primary_monitor() {
+            let scale = m.scale_factor();
+            let w = (480.0 * scale).round() as i32;
+            window.set_outer_position(LogicalPosition::new(
+                f64::from((m.size().width as i32 - w) / 2) / scale,
+                80.0,
+            ));
+        } else {
+            window.set_outer_position(LogicalPosition::new(480.0, 80.0));
+        }
+    }
+
+    /// Lepas dari region pill: dashboard bisa diklik (dipicu klik Gundukan).
+    #[cfg(windows)]
+    pub fn buka_studio(window: &dioxus::desktop::tao::window::Window) {
+        STUDIO.store(true, Ordering::Relaxed);
+        Self::detach(window);
     }
 
     #[cfg(not(windows))]

@@ -2,6 +2,19 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/); versi semantik.
 
+## [0.1.5] - 2026-12-02
+
+### Rilis Windows pertama + studio, i18n, katalog, MCP
+- **Exe tunggal**: `dist/pitipiwpiw-0.1.5-win-x64.exe` + `.sha256`; `windows_subsystem = "windows"` (tanpa jendela konsol saat rilis), judul `PITIPIWPIW`, ukuran awal 420×560 sebelum morph.
+- **Studio**: tombol `Buka Studio` melepas clip pill (mode studio 480×640, top-center); `Kembali ke Gundukan` meng-clip ulang ke pill. Region kini diskalakan DPI (`GetDpiForWindow`) dan cache region di-reset saat `detach` — tanpa itu pill kembali tanpa clip dan tombol studio tak bisa diklik di layar 125%.
+- **Dua bahasa** (`bahasa.rs`): Indonesia/Inggris untuk seluruh teks UI, toggle `ID`/`EN`, pilihan disimpan di `gundukan.json` (`bahasa`).
+- **Katalog read-only** (`katalog.rs`): memindai skills (`%APPDATA%\Pitipiwpiw\skills`, `~/.omp/agent/managed-skills`, `~/.agents/skills`, frontmatter `name`/`description`) dan plugin (`%APPDATA%\Pitipiwpiw\plugins\*/plugin.json`); UI menampilkan daftar + jumlah.
+- **Klien MCP stdio** (`mcp.rs`): konfigurasi `%APPDATA%\Pitipiwpiw\mcp.json` (`nama`, `perintah`, `args`), handshake `initialize` → `notifications/initialized` → `tools/list`, watchdog 10 detik; panel UI menyimpan dan menguji sambungan per server, menampilkan jumlah tool.
+- **Alamat layanan** (dari 0.1.5 sebelumnya): `--pintu-url`/`--kandang-url` > `gundukan.json` > bawaan, validasi loopback fail-closed, panel UI + tombol simpan.
+- **Mode Tembus** auto-pulih 10 detik; status tetap bisa dibaca; teks status mengikuti bahasa.
+- Dokumentasi: README Indonesia + `README.en.md`, CHANGELOG, `TODO.md`, fakta disk/test diselaraskan.
+- Test **39**: gateway 14, alamat 6, prefs 6, denyut 4, overlay 2, katalog 3, mcp 3, bahasa 1.
+
 ## [0.1.4] - 2026-12-02
 
 ### Finishing rilis — Mode Tempel hidup, CI, aksesibilitas

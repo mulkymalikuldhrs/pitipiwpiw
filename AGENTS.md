@@ -32,7 +32,7 @@ Baca dalam urutan ini sebelum edit apapun:
 ## 3. Constraint Kritis (JANGAN Dilanggar)
 
 ### 3.1 Disk
-- C: kritis — ~1.5 GB free.
+- C: bebas — ~7 GB (2026-12-02); build memakai `app/dx-target`.
 - WAJIB cek disk (`df -h /c` atau PowerShell) sebelum build apapun.
 - Set `CARGO_TARGET_DIR=C:/Users/Hi/Pitipiwpiw/app/dx-target` (Windows-style path) — `/c/...` TIDAK dikonversi otomatis oleh bash.
 - User punya auto-cleaner startup yang bisa menghapus dx-target — jika hilang, itu bukan error; rebuild.

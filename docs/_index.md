@@ -1,7 +1,7 @@
 # PITIPIWPIW — Indeks Dokumentasi
 
 Tanggal: 2026-12-02  
-Status: PITIPIWPIW v0.1.4 (fase E lanjutan: E-vis + E3 Denyut v0 terkomit)
+Status: PITIPIWPIW v0.1.5 (rilis Windows: studio, i18n ID/EN, katalog, MCP stdio)
 
 ---
 
