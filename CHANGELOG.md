@@ -2,7 +2,7 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/); versi semantik.
 
-## [Unreleased]
+## [0.1.3] - 2026-12-01
 
 ### E-vis tahap 3 — opsi fullscreen "tetap di atas" (4f70888) — E-VIS TUNTAS
 - `prefs.rs`: field `fullscreen_stay` (default false = sembunyi; `#[serde(default)]` kompatibel JSON lama)
