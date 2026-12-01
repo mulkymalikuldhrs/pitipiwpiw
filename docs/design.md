@@ -80,11 +80,12 @@ pub const DARK_WARM_MONO: Theme = Theme {
 
 | Mode | Ukuran logis | Sumber |
 |------|--------------|--------|
-| Pill idle (morph clock/strip) | 320×48 | `PILL_W`/`PILL_H` |
-| Pill saat hover penuh | 320×24 region (`PEEK_H`) di dalam 320×48 | `region_for` |
-| Pill dengan popup approval | 320×168 (`POPUP_H`) | `set_region` |
-| Window studio / detached | 815×77 | `detach()` |
-| Window studio default (design) | 420×320 | §4 di atas |
+| Pill idle / hover penuh | 320×48 | `PILL_W`/`PILL_H` |
+| Pill disembunyikan (Clock) | 320×6 (`PEEK_H`) | `region_geometri(Peek)` |
+| Pill disembunyikan (StripInvis) | 320×2 (`STRIP_INVIS_H`) | `region_geometri(Invis)` |
+| Pill dengan popup approval | 320×168 (`POPUP_H`) | `region_geometri(mode, true)` |
+| Window lepas pill | 815×77 | `detach()` |
+| Window studio default | 420×320 | §4 di atas |
 
 Catatan: 815×77 adalah window "lepas dari pill" (dekorasi + resizable), bukan
 canvas komponen; 420×320 tetap ukuran isi studio. Region clip selalu
