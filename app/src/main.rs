@@ -50,8 +50,16 @@ impl Approval {
                 .unwrap_or_default()
                 .to_string()
         };
+        // AuditSecurity: id adalah satu-satunya bagian yang masuk URL path.
+        // Entri tanpa id sah (kosong / karakter path) tidak boleh pernah
+        // sampai ke UI — kalau sampai, popup macet dan Boleh/Jangan sama-sama
+        // gagal dengan pesan "id tak valid".
+        let id = s("id");
+        if !crate::gateway::is_valid_id(&id) {
+            return None;
+        }
         Some(Self {
-            id: s("id"),
+            id,
             target: s("target"),
             action: s("action"),
             hash: s("params_hash").chars().take(8).collect(),
@@ -64,9 +72,9 @@ impl Approval {
 /// tempo ringkas, tombol Boleh (primary) / Jangan (secondary). Tanpa emoji,
 /// tanpa gradient, motion = feedback saja.
 #[component]
-fn ApprovalPopup(approval: Approval, mut on_decide: Signal<Option<bool>>) -> Element {
+fn ApprovalPopup(approval: Approval, mut on_decide: Signal<Option<(String, bool)>>) -> Element {
     let t = DARK_WARM_MONO;
-    // None = belum dikirim; Some(true) = Boleh; Some(false) = Jangan.
+    // None = belum dikirim; Some((id, true)) = Boleh; Some((id, false)) = Jangan.
     let kirim = on_decide();
     let loading = kirim.is_some();
     let boleh_style = format!(
@@ -98,13 +106,19 @@ fn ApprovalPopup(approval: Approval, mut on_decide: Signal<Option<bool>>) -> Ele
                 button {
                     style: "{boleh_style}",
                     disabled: loading,
-                    onclick: move |_| on_decide.set(Some(true)),
+                    onclick: {
+                        let id = approval.id.clone();
+                        move |_| on_decide.set(Some((id.clone(), true)))
+                    },
                     "Boleh"
                 }
                 button {
                     style: "{jangan_style}",
                     disabled: loading,
-                    onclick: move |_| on_decide.set(Some(false)),
+                    onclick: {
+                        let id = approval.id.clone();
+                        move |_| on_decide.set(Some((id.clone(), false)))
+                    },
                     "Jangan"
                 }
             }
@@ -126,7 +140,9 @@ fn App() -> Element {
     // Approval pending dari Kandang (E2e mengisi; None = tidak ada).
     let mut approval = use_signal(|| None::<Approval>);
     // Keputusan yang dikirim (None = idle; Some(true/false) = loading).
-    let mut keputusan = use_signal(|| None::<bool>);
+    // (id yang ditampilkan, setuju?) — id ikut dikirim agar keputusan tidak
+    // pernah tertukar dengan approval yang muncul belakangan (TOCTOU).
+    let mut keputusan = use_signal(|| None::<(String, bool)>);
     // Pesan error persona 2 detik (design.md §5.7) sebelum balik Idle.
     let mut pesan_error = use_signal(|| None::<String>);
 
@@ -210,17 +226,19 @@ fn App() -> Element {
     // Tanpa token = status "kandang terkunci", tanpa panic (ADR 0002 §3.2).
     let mut kandang_status = use_signal(String::new);
     use_coroutine(move |_: UnboundedReceiver<()>| async move {
+        // Satu klien untuk seluruh umur coroutine: `Client::build` tiap 5 dtk
+        // membuang connection pool dan TLS setup percuma (AuditPerformance).
+        // Token dibaca sekali — env proses tidak berubah saat runtime.
+        let client = std::env::var("KANDANG_HUB_TOKEN")
+            .ok()
+            .filter(|s| !s.is_empty())
+            .map(|_| KandangClient::new("http://127.0.0.1:7420"));
         loop {
             tokio::time::sleep(std::time::Duration::from_secs(5)).await;
-            let Some(token) = std::env::var("KANDANG_HUB_TOKEN")
-                .ok()
-                .filter(|s| !s.is_empty())
-            else {
+            let Some(client) = client.as_ref() else {
                 kandang_status.set("kandang terkunci".to_string());
                 continue;
             };
-            let _ = token;
-            let client = KandangClient::new("http://127.0.0.1:7420");
             match client.approvals_pending().await {
                 Ok(v) => {
                     kandang_status.set(String::new());
@@ -234,7 +252,7 @@ fn App() -> Element {
                             .unwrap_or_default(),
                         _ => Vec::new(),
                     };
-                    approval.set(list.first().and_then(Approval::from_json));
+                    approval.set(list.iter().find_map(Approval::from_json));
                     if approval().is_some() && fase() != GundukanFase::Error {
                         fase.set(GundukanFase::Waiting);
                     }
@@ -250,7 +268,7 @@ fn App() -> Element {
     // persona 2 detik → Idle (design.md §5.7).
     use_coroutine(move |_: UnboundedReceiver<()>| async move {
         let mut slot: Option<Approval> = None;
-        let mut isi: Option<bool> = None;
+        let mut isi: Option<(String, bool)> = None;
         loop {
             tokio::time::sleep(std::time::Duration::from_millis(200)).await;
             if isi.is_none() {
@@ -262,10 +280,17 @@ fn App() -> Element {
                 continue;
             }
             // Keputusan sudah terkirim: proses sekali, lalu tunggu selesai.
-            let (Some(a), Some(boleh)) = (slot.clone(), isi) else {
+            let (Some(a), Some((id_tampil, boleh))) = (slot.clone(), isi.clone()) else {
                 isi = None;
                 continue;
             };
+            // Keputusan hanya sah untuk approval yang benar-benar tampil saat
+            // tombol ditekan; polling 5 dtk bisa menukar entri di antaranya.
+            if a.id != id_tampil {
+                keputusan.set(None);
+                isi = None;
+                continue;
+            }
             let client = KandangClient::new("http://127.0.0.1:7420");
             // Denyut v0 (ADR 0003 §3): keputusan pill = label implisit.
             // Boleh = Klik (accept); Jangan = Dismiss ("not now"). Konteks =
