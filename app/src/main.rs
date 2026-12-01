@@ -5,6 +5,7 @@
 //! di dalam window pill yang sama (morph 320×48 → 320×168 via SetWindowRgn).
 //! TIDAK ADA new_window / VirtualDom kedua / launch kedua.
 
+mod denyut;
 mod gateway;
 mod overlay;
 mod prefs;
@@ -144,6 +145,9 @@ fn App() -> Element {
         let main_window = window.window.clone();
         std::thread::spawn(move || {
             while rx.recv().is_ok() {
+                // Denyut v0: klik pill = sinyal accept (ADR 0003 §3). Kategori
+                // "cek_napas" — pill saat ini membawa status Cek Napas/izin.
+                denyut::catat(denyut::Sinyal::Klik, "cek_napas", "");
                 main_window.set_minimized(false);
                 main_window.set_focus();
             }
@@ -263,9 +267,14 @@ fn App() -> Element {
                 continue;
             };
             let client = KandangClient::new("http://127.0.0.1:7420");
+            // Denyut v0 (ADR 0003 §3): keputusan pill = label implisit.
+            // Boleh = Klik (accept); Jangan = Dismiss ("not now"). Konteks =
+            // hash approval 8-char, tanpa secrets.
             let hasil = if boleh {
+                denyut::catat(denyut::Sinyal::Klik, "izin_dulu", &a.hash);
                 client.approve(&a.id).await
             } else {
+                denyut::catat(denyut::Sinyal::Dismiss, "izin_dulu", &a.hash);
                 client.deny(&a.id, "pemilik menolak lewat pill").await
             };
             match hasil {

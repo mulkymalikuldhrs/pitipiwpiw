@@ -94,8 +94,8 @@ Status: Final (disetujui via blueprint plan); v1.2 menambah FR-9..FR-12 antarmuk
 ### FR-10: Izin Dulu di Gundukan — [ADR 0003 §4, ADR 0002 §5]
 - [ ] Popup izin tampil di pill; tombol `Boleh` / `Jangan` langsung dari pill
 
-### FR-11: Denyut (Feedback Loop Personalisasi) — [ADR 0003 §3]
-- [ ] Sinyal: klik/dismiss/stop-asking tiap sugesti → tabel preferensi lokal (on-device murni)
+### FR-11: Denyut (Feedback Loop Personalisasi) — [ADR 0003 §3] — v0 tuntas 2026-12-01
+- [x] Sinyal: klik/dismiss/stop-asking tiap sugesti → tabel preferensi lokal (on-device murni) — `app/src/denyut.rs`, JSONL `denyut.jsonl`; klik pill & Boleh/Jangan pill terikat; StopAsking menunggu UI (E4/E5)
 - [ ] Smart alarm 3 lapis: quiet hours user → pola statistik (jam aktif) → gating ringan
 - [ ] Epsilon eksplorasi 5% agar loop tidak bias
 - [ ] /insight (Wawasan): render pola yang dipelajari, bisa diedit/di-reset user (legible & correctable)

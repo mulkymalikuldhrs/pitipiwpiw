@@ -63,7 +63,7 @@ Urutan: F6 dulu (prasyarat semua), lalu F1 → F3 → F2 → F5 → F4. Semua sk
   - [x] E2f Tombol `Boleh`/`Jangan` → `KandangClient::approve/deny`; 409 → `DecisionError{SudahDiputuskan,TempoHabis,Lain}` → pesan persona (bukan error mentah) + unit test parse_409
   - [x] E2g State machine pill `Idle|Working|Waiting|Done|Error` — pemegang kebenaran = signal Dioxus (bukan GundukanState FFI)
   - Gates: check, clippy -D warnings, test 5/5, fmt, run 15s no-panic (verifikasi visual tuntas 2026-12-01 via computer use)
-- [ ] E3 Denyut v0: simpan sinyal klik/dismiss/stop-asking ke tabel preferensi lokal (on-device murni) (ADR 0003 §3)
+- [x] E3 Denyut v0 (2026-12-01): modul `app/src/denyut.rs` — sinyal `Sinyal::{Klik,Dismiss,StopAsking}` (snake_case di disk, pola Memo), event JSONL append-only `%APPDATA%\Pitipiwpiw\denyut.jsonl` (`EventDenyut{saat,sinyal,kategori,konteks}`, epoch detik, tanpa secrets). Wiring `main.rs`: klik pill→Klik "cek_napas", Boleh→Klik "izin_dulu"+hash, Jangan→Dismiss "izin_dulu"+hash. On-device murni, no-panic (error=diam). Test 13/13 (4 baru: roundtrip, snake_case, tahan baris rusak, file absen). StopAsking belum terikat UI — sinyal tersedia untuk E4/E5. Gates: check, clippy -D warnings, test 13/13, fmt PASS.
 - [ ] E4 Smart alarm 3 lapis: quiet hours user → pola statistik jam aktif → gating ringan; epsilon eksplorasi 5%; fullscreen detect `SHQueryUserNotificationState` (ADR 0003 §3.1)
 - [ ] E5 Wawasan (/insight): render pola yang dipelajari + tombol edit/reset (legible & correctable) (ADR 0003 §3.2)
 - [ ] FR-12 Status live di pill: "N agent jalan, M nunggu izin, K error" + sparkline Cek Napas (ADR 0003 §4)

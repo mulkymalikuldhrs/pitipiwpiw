@@ -439,6 +439,20 @@ pub const DARK_WARM_MONO: Theme = Theme { ... }; // design.md tokens, accent #d9
 pub fn css_vars(t: &Theme) -> String;
 ```
 
+### 6.3a E3 denyut.rs — kontrak Denyut v0 (terkomit 2026-12-01)
+
+Feedback loop on-device murni (ADR 0003 §3). File JSONL append-only:
+`%APPDATA%\Pitipiwpiw\denyut.jsonl`.
+
+```rust
+pub enum Sinyal { Klik, Dismiss, StopAsking } // snake_case di disk: "klik"|"dismiss"|"stop_asking"
+pub struct EventDenyut { saat: u64 /*epoch detik*/, sinyal: Sinyal, kategori: String, konteks: String /*tanpa secrets*/ }
+pub fn catat(sinyal: Sinyal, kategori: &str, konteks: &str); // append 1 baris; error=diam (no-panic)
+pub fn baca_semua() -> Vec<EventDenyut>; // baris rusak dilewati
+```
+
+Binding aktif (main.rs): klik pill → `Klik`/`cek_napas`; tombol `Boleh` → `Klik`/`izin_dulu`+hash approval; `Jangan` → `Dismiss`/`izin_dulu`+hash. `StopAsking` tersedia, belum terikat UI (E4/E5). Konsumen: E4 (agregasi jam × kategori), E5 (render/reset). Koreksi user = hapus/edit file.
+
 ### 6.4 D5 self_rag.rs (modul memori internal vendored)
 
 ```rust
