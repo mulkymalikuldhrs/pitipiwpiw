@@ -160,7 +160,7 @@ pub const ACTOR_OWNER: &str = "human:owner";
 /// Tolak origin non-loopback (fail-closed, ADR 0002 §3.3). Satu sumber
 /// untuk semua klien: server sudah menolak, klien jangan pernah mengirim
 /// token ke host lain.
-fn assert_loopback_url(base_url: &str) -> Result<()> {
+pub(crate) fn assert_loopback_url(base_url: &str) -> Result<()> {
     // reqwest::Url = parser RFC 3986: menutup bypass userinfo bracket
     // (http://[::1]@evil.com — host asli = evil.com) dan normalisasi
     // uppercase (LOCALHOST). Userinfo apa pun ditolak mentah.
@@ -315,9 +315,15 @@ impl KandangClient {
     /// Token dibaca dari env `KANDANG_HUB_TOKEN` sekali di sini. Hilang =
     /// client tetap bisa `health()` saja (Cek Napas) — selebihnya gagal jelas.
     pub fn new(base_url: impl Into<String>) -> Self {
+        Self::new_dengan_token(base_url, std::env::var("KANDANG_HUB_TOKEN").ok())
+    }
+
+    /// Konstruktor dengan token eksplisit — dipakai test supaya tidak
+    /// bergantung pada env global (test paralel tidak saling menimpa).
+    fn new_dengan_token(base_url: impl Into<String>, token: Option<String>) -> Self {
         Self {
             base_url: base_url.into().trim_end_matches('/').to_string(),
-            token: std::env::var("KANDANG_HUB_TOKEN").ok(),
+            token,
             http: reqwest::Client::builder()
                 .connect_timeout(Duration::from_secs(2))
                 .timeout(Duration::from_secs(5))
@@ -558,5 +564,129 @@ mod tests {
         assert!(!DecisionError::SudahDiputuskan.masih_berlaku());
         assert!(!DecisionError::TempoHabis.masih_berlaku());
         assert!(DecisionError::Lain("timeout".into()).masih_berlaku());
+    }
+
+    // --- Kontrak HTTP terhadap mock server (tanpa Kandang sungguhan) ---
+
+    /// Server sekali pakai: bind port ephemeral, baca satu request (header +
+    /// body sesuai Content-Length), kirim isinya balik lewat channel, lalu
+    /// balas status/body tetap. Port ephemeral membuat test paralel aman.
+    fn mock_server(status: u16, body: &'static str) -> (String, std::sync::mpsc::Receiver<String>) {
+        use std::io::{Read, Write};
+
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind mock");
+        let addr = listener.local_addr().expect("alamat mock");
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().expect("accept mock");
+            stream
+                .set_read_timeout(Some(Duration::from_secs(5)))
+                .expect("timeout baca");
+            let mut buf = Vec::new();
+            let mut chunk = [0u8; 1024];
+            let header_end = loop {
+                let n = stream.read(&mut chunk).expect("baca request");
+                if n == 0 {
+                    break None;
+                }
+                buf.extend_from_slice(&chunk[..n]);
+                if let Some(pos) = buf.windows(4).position(|w| w == b"\r\n\r\n") {
+                    break Some(pos + 4);
+                }
+            }
+            .expect("header request tidak lengkap");
+            let panjang = String::from_utf8_lossy(&buf[..header_end])
+                .lines()
+                .find_map(|baris| {
+                    let (nama, nilai) = baris.split_once(':')?;
+                    nama.eq_ignore_ascii_case("content-length")
+                        .then(|| nilai.trim().parse::<usize>().ok())
+                        .flatten()
+                })
+                .unwrap_or(0);
+            while buf.len() < header_end + panjang {
+                let n = stream.read(&mut chunk).expect("baca body");
+                if n == 0 {
+                    break;
+                }
+                buf.extend_from_slice(&chunk[..n]);
+            }
+            tx.send(String::from_utf8_lossy(&buf).to_string())
+                .expect("kirim request");
+            let balasan = format!(
+                "HTTP/1.1 {status} X\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+                body.len()
+            );
+            stream.write_all(balasan.as_bytes()).expect("tulis balasan");
+        });
+        (format!("http://{addr}"), rx)
+    }
+
+    #[tokio::test]
+    async fn approve_kirim_bearer_dan_aktor() {
+        let (base, rx) = mock_server(200, "{}");
+        let c = KandangClient::new_dengan_token(base, Some("rahasia".into()));
+        c.approve("abc").await.expect("200 harus Ok");
+
+        let req = rx.recv().expect("request tercatat");
+        assert!(req.starts_with("POST /api/approvals/abc/approve HTTP/1.1"));
+        let low = req.to_ascii_lowercase();
+        assert!(
+            low.contains("\r\nauthorization: bearer rahasia\r\n"),
+            "Bearer tidak terkirim: {req}"
+        );
+        assert!(
+            low.contains("\r\nx-duct-actor: human:owner\r\n"),
+            "header aktor tidak terkirim: {req}"
+        );
+    }
+
+    #[tokio::test]
+    async fn health_tanpa_bearer() {
+        let (base, rx) = mock_server(200, r#"{"status":"ok"}"#);
+        let c = KandangClient::new_dengan_token(base, Some("rahasia".into()));
+        assert!(c.health().await.expect("health harus Ok"));
+
+        let req = rx.recv().expect("request tercatat");
+        assert!(req.starts_with("GET /api/health HTTP/1.1"));
+        assert!(
+            !req.to_ascii_lowercase().contains("authorization:"),
+            "health tidak boleh membocorkan token: {req}"
+        );
+    }
+
+    #[tokio::test]
+    async fn approve_409_jadi_pesan_persona() {
+        let (base, _rx) = mock_server(409, r#"{"message":"approval already decided"}"#);
+        let c = KandangClient::new_dengan_token(base, None);
+        let err = c.approve("abc").await.expect_err("409 harus error");
+        assert_eq!(err, DecisionError::SudahDiputuskan);
+        assert!(!err.masih_berlaku());
+    }
+
+    #[tokio::test]
+    async fn approve_401_jadi_lain_dan_bisa_ulang() {
+        let (base, _rx) = mock_server(401, r#"{"message":"unauthorized"}"#);
+        let c = KandangClient::new_dengan_token(base, Some("basi".into()));
+        let err = c.approve("abc").await.expect_err("401 harus error");
+        match &err {
+            DecisionError::Lain(pesan) => assert!(pesan.contains("401"), "{pesan}"),
+            lain => panic!("401 harus Lain, dapat {lain:?}"),
+        }
+        assert!(err.masih_berlaku(), "401 boleh dicoba ulang");
+    }
+
+    #[tokio::test]
+    async fn deny_kirim_reason_json() {
+        let (base, rx) = mock_server(200, "{}");
+        let c = KandangClient::new_dengan_token(base, Some("rahasia".into()));
+        c.deny("abc", "salah target").await.expect("200 harus Ok");
+
+        let req = rx.recv().expect("request tercatat");
+        assert!(req.starts_with("POST /api/approvals/abc/deny HTTP/1.1"));
+        assert!(
+            req.contains(r#"{"reason":"salah target"}"#),
+            "body reason tidak terkirim: {req}"
+        );
     }
 }

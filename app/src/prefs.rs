@@ -52,6 +52,12 @@ pub struct GundukanPrefs {
     /// Tetap di atas saat app fullscreen (default false = sembunyi, kontrak §6.2b).
     #[serde(default)]
     pub fullscreen_stay: bool,
+    /// Alamat Pintu Pipipiw pilihan user (None = bawaan).
+    #[serde(default)]
+    pub pintu_url: Option<String>,
+    /// Alamat Kandang pilihan user (None = bawaan).
+    #[serde(default)]
+    pub kandang_url: Option<String>,
 }
 
 impl GundukanPrefs {

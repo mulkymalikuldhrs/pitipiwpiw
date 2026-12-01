@@ -5,6 +5,7 @@
 //! di dalam window pill yang sama (morph 320×48 → 320×168 via SetWindowRgn).
 //! TIDAK ADA new_window / VirtualDom kedua / launch kedua.
 
+mod alamat;
 mod denyut;
 mod gateway;
 mod overlay;
@@ -163,6 +164,16 @@ fn App() -> Element {
     // bisa diklik untuk mematikan diri sendiri, jadi durasinya tetap dan
     // revert otomatis adalah satu-satunya jalan keluar.
     let mut tembus = use_signal(|| false);
+    // Alamat layanan: CLI > config > bawaan. Signal dipakai coroutine, jadi
+    // Simpan di UI berlaku tanpa restart; teks error ditampilkan apa adanya.
+    let awal = alamat::resolve(
+        &mode_idle.peek(),
+        &std::env::args().skip(1).collect::<Vec<_>>(),
+    );
+    let mut alamat = use_signal(|| awal.0);
+    let mut alamat_error = use_signal(|| awal.1.join(" · "));
+    let mut pintu_edit = use_signal(|| alamat.peek().pintu.clone());
+    let mut kandang_edit = use_signal(|| alamat.peek().kandang.clone());
     let window = dioxus::desktop::use_window();
     use_hook(move || {
         let (tx, rx) = std::sync::mpsc::channel::<()>();
@@ -201,10 +212,16 @@ fn App() -> Element {
         }
     });
 
-    // Cek Napas: ping Pintu Pipipiw tiap 5 detik; URL pindah ke config saat tab konfigurasi.
+    // Cek Napas: ping Pintu Pipipiw tiap 5 detik; alamat mengikuti signal
+    // (CLI/config/UI), klien dibangun ulang hanya saat alamat berubah.
     use_coroutine(move |_: UnboundedReceiver<()>| async move {
-        let client = GatewayClient::new("http://127.0.0.1:42617");
+        let mut klien: Option<(String, GatewayClient)> = None;
         loop {
+            let url = alamat().pintu;
+            if klien.as_ref().map(|(u, _)| u != &url).unwrap_or(true) {
+                klien = Some((url.clone(), GatewayClient::new(&url)));
+            }
+            let client = &klien.as_ref().expect("klien baru dipasang").1;
             // Gate fullscreen: pill diam saat user presentasi/game d3d.
             // Kecuali user pilih "tetap di atas" (prefs.fullscreen_stay).
             if overlay::fullscreen_active() && !mode_idle.peek().fullscreen_stay {
@@ -243,17 +260,28 @@ fn App() -> Element {
         // Satu klien untuk seluruh umur coroutine: `Client::build` tiap 5 dtk
         // membuang connection pool dan TLS setup percuma (AuditPerformance).
         // Token dibaca sekali — env proses tidak berubah saat runtime.
-        let client = std::env::var("KANDANG_HUB_TOKEN")
+        // Alamat mengikuti signal; klien dibangun ulang hanya saat berubah.
+        let token = std::env::var("KANDANG_HUB_TOKEN")
             .ok()
-            .filter(|s| !s.is_empty())
-            .map(|_| KandangClient::new("http://127.0.0.1:7420"));
+            .filter(|s| !s.is_empty());
+        let mut klien: Option<(String, KandangClient)> = None;
         loop {
             tokio::time::sleep(std::time::Duration::from_secs(5)).await;
-            let Some(client) = client.as_ref() else {
+            let Some(_) = token.as_ref() else {
                 kandang_status.set("kandang terkunci".to_string());
                 continue;
             };
-            match client.approvals_pending().await {
+            let url = alamat().kandang;
+            if klien.as_ref().map(|(u, _)| u != &url).unwrap_or(true) {
+                klien = Some((url.clone(), KandangClient::new(&url)));
+            }
+            match klien
+                .as_ref()
+                .expect("klien baru dipasang")
+                .1
+                .approvals_pending()
+                .await
+            {
                 Ok(v) => {
                     kandang_status.set(String::new());
                     // Endpoint mengembalikan daftar approval pending.
@@ -305,7 +333,7 @@ fn App() -> Element {
                 isi = None;
                 continue;
             }
-            let client = KandangClient::new("http://127.0.0.1:7420");
+            let client = KandangClient::new(&alamat().kandang);
             // Denyut v0 (ADR 0003 §3): keputusan pill = label implisit.
             // Boleh = Klik (accept); Jangan = Dismiss ("not now"). Konteks =
             // hash approval 8-char, tanpa secrets.
@@ -381,6 +409,57 @@ fn App() -> Element {
                 }
             }
             p { style: "color:{t.muted};font-size:12px;", "si inti tidur di luar; jendela ini cuma mengintip lewat pintu." }
+            div {
+                style: "margin-top:12px;padding:12px;border:1px solid {t.border};border-radius:8px;",
+                div {
+                    style: "font-size:12px;color:{t.muted};margin-bottom:8px;",
+                    "Alamat layanan (loopback saja; CLI --pintu-url / --kandang-url menang atas file)"
+                }
+                label {
+                    style: "display:flex;align-items:center;gap:8px;font-size:12px;color:{t.fg};margin-bottom:6px;",
+                    "Pintu Pipipiw"
+                    input {
+                        style: "flex:1;background:{t.surface};color:{t.fg};border:1px solid {t.border};border-radius:6px;padding:6px 8px;font:12px ui-monospace,monospace;",
+                        value: "{pintu_edit}",
+                        oninput: move |e| pintu_edit.set(e.value()),
+                    }
+                }
+                label {
+                    style: "display:flex;align-items:center;gap:8px;font-size:12px;color:{t.fg};margin-bottom:6px;",
+                    "Kandang"
+                    input {
+                        style: "flex:1;background:{t.surface};color:{t.fg};border:1px solid {t.border};border-radius:6px;padding:6px 8px;font:12px ui-monospace,monospace;",
+                        value: "{kandang_edit}",
+                        oninput: move |e| kandang_edit.set(e.value()),
+                    }
+                }
+                button {
+                    style: "background:{t.accent};color:{t.bg};border:none;border-radius:6px;padding:6px 14px;font-weight:600;cursor:pointer;",
+                    onclick: move |_| {
+                        let p = pintu_edit();
+                        let k = kandang_edit();
+                        let hasil = alamat::validasi(&p).and_then(|p| alamat::validasi(&k).map(|k| (p, k)));
+                        match hasil {
+                            Ok((p, k)) => {
+                                alamat.set(alamat::Alamat { pintu: p.clone(), kandang: k.clone() });
+                                alamat_error.set(String::new());
+                                let mut prefs = mode_idle.write();
+                                prefs.pintu_url = Some(p);
+                                prefs.kandang_url = Some(k);
+                                prefs.save();
+                            }
+                            Err(e) => alamat_error.set(e),
+                        }
+                    },
+                    "Simpan alamat"
+                }
+                if !alamat_error().is_empty() {
+                    div {
+                        style: "font-size:12px;color:{t.error};margin-top:6px;",
+                        "{alamat_error}"
+                    }
+                }
+            }
             // E-vis tahap 2: pilih mode idle Gundukan; persist ke disk.
             {
                 let strip = mode_idle.read().idle_mode() == overlay::IdleMode::StripInvis;
